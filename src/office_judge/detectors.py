@@ -89,7 +89,14 @@ PII_DETECTORS = [
     Detector("tw_ubn", "pii", re.compile(r"(?:統編|統一編號|VAT|Tax ID)\s*[:：#]?\s*(\d{8})" + _E, re.I), valid_ubn, group=1),
     Detector("tw_nhi", "pii", re.compile(r"健保卡(?:號|卡號)?\s*[:：]?\s*(\d{12})" + _E), group=1),
     Detector("tw_mobile", "pii", re.compile(r"(?<!\d)(?:\+886[-\s]?9|09)\d{2}[-\s]?\d{3}[-\s]?\d{3}(?!\d)")),
-    Detector("credit_card", "pii", re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"), luhn),
+    # Usual card groupings only (4-4-4-4, Amex 4-6-5, 19-digit, or unbroken). The lookahead tries
+    # every digit group as a start, so a phone number or a CVV next to the card does not hide it.
+    *(Detector("credit_card", "pii", re.compile(r"(?<!\d)(?=(" + p + r")(?!\d))"), luhn, group=1) for p in (
+        r"\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}",
+        r"3\d{3}[ -]?\d{6}[ -]?\d{5}",
+        r"\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{3}",
+        r"\d{13,19}",
+    )),
     Detector("email", "pii", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
 ]
 
@@ -104,7 +111,9 @@ SECRET_DETECTORS = [
     Detector("jwt", "secret", re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
     Detector(
         "password", "secret",
-        re.compile(r"(?:password|passwd|pwd|密碼|secret|token|api[_-]?key)\s*(?:是|為|[:=：])\s*[\"']?([^\s\"'，。,;；]{6,})", re.I),
+        # The value must be printable ASCII: 「密碼是不是過期了」 is a question, not a password
+        re.compile(r"(?:password|passwd|pwd|密碼|secret|token|api[_-]?key)\s*(?:(?:是|為)\s*[:=：]?|[:=：])\s*[\"']?"
+                   r"([!#-&(-+\--:<-~]{6,})", re.I),
         group=1,
     ),
 ]

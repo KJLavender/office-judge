@@ -56,6 +56,7 @@
     <section class="card"><h2>工單分流</h2><div id="ticket" class="muted">尚未分析</div></section>
     <section class="card"><h2>待辦萃取</h2><div id="actions" class="muted">尚未分析</div></section>
   </div>
+  <section class="card" style="margin-top:16px"><h2>待人工審核</h2><div id="queue" class="muted">載入中…</div></section>
 </main>
 <script>
 const SAMPLES = {
@@ -94,12 +95,45 @@ function renderTicket(r) {
 }
 
 function renderActions(r) {
-  if (!r.items.length) return `<span class="muted">沒有找到待辦（檢查 ${r.sentences_checked} 句）</span>`;
+  const warn = r.unprocessed ? `<div style="color:var(--bad)">有 ${r.unprocessed} 句因為模型沒有回應而沒檢查到，清單可能不完整，請稍後再試。</div>` : "";
+  if (!r.items.length) return warn || `<span class="muted">沒有找到待辦（檢查 ${r.sentences_checked} 句）</span>`;
   const rows = r.items.map((a) => `<tr><td>${esc(a.task || a.sentence)}<div class="muted">${a.task ? esc(a.sentence) : ""}</div></td>
     <td>${esc(a.owner || "未指定")}</td><td>${esc(a.due_date || a.due_text || "–")}</td><td class="muted">${pct(a.probability)}</td></tr>`).join("");
-  return `<table><tr><th>待辦</th><th>負責人</th><th>期限</th><th>P</th></tr>${rows}</table>
+  return `${warn}<table><tr><th>待辦</th><th>負責人</th><th>期限</th><th>P</th></tr>${rows}</table>
     <div class="muted">${r.postprocessed ? "期限由 LLM 換算" : "未啟用 LLM 後處理，期限未換算"}</div>`;
 }
+
+const stateText = (s) => typeof s === "string" ? s : s.text ?? JSON.stringify(s);
+
+function renderQueue(items) {
+  if (!items.length) return `<span class="muted">目前沒有待審項目</span>`;
+  return items.map((it) => {
+    const options = it.question.kind === "choice" ? Object.keys(it.question.criteria).map((o) => [o, o]) : [["可以送出", false], ["是機密", true]];
+    const buttons = options.map(([label, value]) => `<button data-id="${it.id}" data-answer="${esc(JSON.stringify(value))}">${esc(label)}</button>`).join(" ");
+    const sentence = it.context.sentence ? `<div><b>${esc(it.context.sentence)}</b></div><div class="muted">全文</div>` : `<div class="muted">工單內容</div>`;
+    return `<div style="border-bottom:1px solid var(--line); padding:10px 0">${sentence}<pre>${esc(stateText(it.state))}</pre>${buttons}</div>`;
+  }).join("") + `<div class="muted">審核完成後，請重新送出原本的內容；同一句話會直接採用審核結果。</div>`;
+}
+
+async function loadQueue() {
+  try {
+    const res = await fetch("/api/queue");
+    if (!res.ok) throw new Error(await res.text());
+    $("queue").innerHTML = renderQueue(await res.json());
+  } catch (e) {
+    $("queue").innerHTML = `<span style="color:var(--bad)">讀不到審核佇列：${esc(e.message)}</span>`;
+  }
+}
+
+$("queue").onclick = async (ev) => {
+  const b = ev.target.closest("button[data-id]");
+  if (!b) return;
+  b.disabled = true;
+  const res = await fetch(`/api/queue/${b.dataset.id}`, { method:"POST", headers:{ "Content-Type":"application/json" },
+    body: `{"answer":${b.dataset.answer}}` });
+  if (!res.ok && res.status !== 404) alert("審核結果沒有存進去：" + await res.text());  // 404: someone else already answered
+  loadQueue();
+};
 
 async function go() {
   const btn = $("go");
@@ -115,13 +149,15 @@ async function go() {
     $("ticket").innerHTML = renderTicket(r.ticket);
     $("actions").innerHTML = renderActions(r.actions);
   } catch (e) {
-    $("dlp").innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`;
+    ["dlp", "ticket", "actions"].forEach((k) => $(k).innerHTML = `<span style="color:var(--bad)">分析失敗：${esc(e.message)}</span>`);
   } finally {
     btn.disabled = false;
+    loadQueue();
   }
 }
 
 $("go").onclick = go;
+loadQueue();
 document.querySelectorAll("[data-sample]").forEach((b) => b.onclick = () => { $("text").value = SAMPLES[b.dataset.sample]; });
 fetch("/api/config").then((r) => r.json()).then((c) => {
   $("cfg").textContent = `${c.company}｜primary: ${c.primary}｜fallback: ${c.llm ?? "無"}｜writer: ${c.writer ?? "無"}`;

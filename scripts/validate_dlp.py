@@ -135,6 +135,9 @@ def main() -> None:
     row(f"(oracle) Kev @{t_val:.3f} tuned on val", [p >= t_val for p in val_kev])
 
     # --- human labelling sheet: 20 dev + 20 val, models' answers hidden ---
+    if Path(args.human_sheet).exists():  # it may already hold someone's labels
+        print(f"\nhuman labelling sheet kept as is: {args.human_sheet}")
+        return
     rng = random.Random(7)
     picks = [("dev", i, dev[i]) for i in rng.sample(range(len(dev)), 20)] + \
             [("val", i, val[i]) for i in rng.sample(range(len(val)), 20)]

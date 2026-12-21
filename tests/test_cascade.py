@@ -143,3 +143,21 @@ model_thresholds:
 """)["leak"]
     assert pol.verdict(noul_result(0.1, model="local:jev-1.14.0")) == (False, False)  # gray under default
     assert pol.verdict(noul_result(0.1, model="kev-4b")) == (True, False)  # decided "no" for kev
+
+
+def test_unexpected_crash_counts_as_an_outage():
+    class Broken:
+        name = "broken"
+
+        def judge_many(self, state, questions):
+            raise KeyError("noul")
+
+    d = Cascade(primary=Broken()).run("s", items("leak"))
+    assert d["leak"].status == "failsafe" and d["leak"].answer is True
+    assert "KeyError" in d["leak"].path[0].error
+
+
+def test_overlapping_findings_are_joined():
+    rule = RuleJudge([lexicon_detector("a", "codename", ["Polaris X"]), lexicon_detector("b", "customer", ["X Corp"])])
+    [f] = rule.scan("the Polaris X Corp deal")
+    assert f.text == "Polaris X Corp"

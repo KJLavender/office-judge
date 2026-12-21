@@ -1,6 +1,7 @@
 """Every backend passes the same contract: judge_many(state, questions) -> {qid: JudgeResult}."""
 
 import json
+import sqlite3
 
 import httpx
 import pytest
@@ -88,6 +89,22 @@ def test_human_backend_contract(tmp_path):
     assert len(hq.pending()) == 2
 
 
+def test_human_queue_opens_a_database_from_an_older_version(tmp_path):
+    path = str(tmp_path / "q.db")
+    db = sqlite3.connect(path)
+    db.execute("""CREATE TABLE queue (id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL, question_id TEXT, state TEXT,
+                  question TEXT, context TEXT, status TEXT DEFAULT 'pending', answer TEXT, answered REAL)""")
+    db.execute("INSERT INTO queue (question_id, state, question, context) VALUES ('leak', ?, ?, '{}')",
+               (json.dumps("old"), QUESTIONS["leak"].model_dump_json()))
+    db.commit()
+    db.close()
+    hq = HumanQueue(path)
+    assert [p["state"] for p in hq.pending()] == ["old"]
+    hq.enqueue("new", "leak", QUESTIONS["leak"], review_key="k")
+    hq.resolve(2, False)
+    assert hq.reviewed("k") is False and hq.reviewed("other") is None
+
+
 def test_jev_wire_format():
     jev, seen = make_jev()
     out = jev.judge_many(STATE, QUESTIONS)
@@ -140,3 +157,34 @@ def test_question_validation():
         Question(kind="score", instructions="x", criteria=["only one"])
     with pytest.raises(ValueError):
         Question(kind="noul", instructions="x", criteria={"maybe": "y"})
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(200, text="<html>"),
+    httpx.Response(200, json=["not a dict"]),
+    httpx.Response(200, json={"answers": {"leak": {"type": "noul"}}}),
+])
+def test_jev_malformed_response_raises_judge_error(response):
+    jev = JevJudge(api_key="k", client=httpx.Client(transport=httpx.MockTransport(lambda r: response)))
+    with pytest.raises(JudgeError):
+        jev.judge_many("x", {"leak": QUESTIONS["leak"]})
+
+
+def test_jev_timeout_is_not_retried():
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        raise httpx.ReadTimeout("slow")
+
+    jev = JevJudge(api_key="k", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(JudgeError):
+        jev.judge_many("x", {"leak": QUESTIONS["leak"]})
+    assert len(calls) == 1
+
+
+def test_jev_default_timeout_depends_on_the_server(monkeypatch):
+    assert JevJudge(api_key="k")._client.timeout.read == 10
+    assert JevJudge(base_url="http://127.0.0.1:8195")._client.timeout.read == 120
+    monkeypatch.setenv("TYPESAFE_TIMEOUT", "30")
+    assert JevJudge(base_url="http://127.0.0.1:8195")._client.timeout.read == 30

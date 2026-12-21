@@ -1,4 +1,4 @@
-"""Cascade: Rule -> primary (Jev) -> fallback layers, batched per layer.
+"""Cascade: past human answers -> Rule -> primary (Jev) -> fallback layers, batched per layer.
 
 Each layer receives *all* still-open questions for one state in a single
 call, matching Jev's many-questions-per-request design.
@@ -13,7 +13,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from judge_core.audit import AuditLog
-from judge_core.backends.human import HumanQueue
+from judge_core.backends.human import HumanQueue, is_valid_answer
 from judge_core.backends.rule import RuleJudge
 from judge_core.policy import Policy
 from judge_core.types import Judge, JudgeError, JudgeResult, Question, State
@@ -55,6 +55,8 @@ class Item:
     policy: Policy
     question: Question
     context: dict[str, Any] = field(default_factory=dict)  # stored with human-queue items
+    # Identifies "the same thing asked again": a person's earlier answer for this key is reused
+    review_key: str | None = None
 
 
 @dataclass
@@ -83,6 +85,8 @@ class Cascade:
         }
         leaning: dict[str, tuple[Any, float, str]] = {}  # last gray answer per question
         model_answered: dict[str, bool] = {qid: False for qid in items}
+        if self.human:
+            self._reuse_reviews(items, decisions)
         step = 0
         while True:
             open_q = [q for q, d in decisions.items() if d.status == "open" and step < len(chains[q])]
@@ -106,10 +110,20 @@ class Cascade:
             )
         return decisions
 
+    def _reuse_reviews(self, items: dict[str, Item], decisions: dict[str, Decision]) -> None:
+        for qid, it in items.items():
+            answer = self.human.reviewed(it.review_key) if it.review_key else None  # type: ignore[union-attr]
+            if answer is None or not is_valid_answer(it.question, answer):
+                continue
+            d = decisions[qid]
+            d.path.append(Step(layer="review", outcome="decided", answer=answer))
+            d.status, d.answer, d.decided_by = "decided", answer, "review"
+
     def _run_layer(self, layer, state, items, qids, decisions, leaning, model_answered) -> None:
         if layer == "human":
             for qid in qids:
-                self.human.enqueue(state, qid, items[qid].question, items[qid].context)  # type: ignore[union-attr]
+                it = items[qid]
+                self.human.enqueue(state, qid, it.question, it.context, it.review_key)  # type: ignore[union-attr]
                 d = decisions[qid]
                 d.path.append(Step(layer="human", outcome="queued"))
                 d.status, d.decided_by = "pending_human", "human"
@@ -120,9 +134,10 @@ class Cascade:
         questions = {qid: items[qid].question for qid in qids}
         try:
             results: dict[str, JudgeResult] = backend.judge_many(state, questions)
-        except JudgeError as e:
+        except Exception as e:  # any crash counts as an outage, so fail_mode always gets applied
+            error = str(e) if isinstance(e, JudgeError) else f"{type(e).__name__}: {e}"
             for qid in qids:
-                decisions[qid].path.append(Step(layer=layer, outcome="error", error=str(e)))
+                decisions[qid].path.append(Step(layer=layer, outcome="error", error=error))
             return
         for qid in qids:
             d = decisions[qid]

@@ -47,6 +47,8 @@ def claude_json(
         )
     except subprocess.TimeoutExpired as e:
         raise JudgeError("claude CLI timed out") from e
+    except OSError as e:  # e.g. the schema for a very long message exceeds the command-line limit
+        raise JudgeError(f"claude CLI could not start: {e}") from e
     try:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError as e:

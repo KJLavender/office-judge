@@ -7,7 +7,7 @@ It only answers questions it has a rule for; everything else falls through.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from judge_core.types import JudgeResult, Question, State, noul_result
@@ -45,11 +45,19 @@ def lexicon_detector(name: str, category: str, terms: list[str]) -> Detector:
     return Detector(name, category, pattern)
 
 
+# Full-width ASCII (０-９, Ａ-Ｚ, ：) -> half-width. One character maps to one character,
+# so match positions stay valid in the original text.
+HALF_WIDTH = {c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}
+
+
 def merge_overlaps(findings: list[Finding]) -> list[Finding]:
-    """Keep the longest finding where spans overlap; sort by position."""
+    """Merge overlapping spans so nothing a detector matched is left out; sort by position."""
     out: list[Finding] = []
     for f in sorted(findings, key=lambda f: (f.start, -(f.end - f.start))):
         if out and f.start < out[-1].end:
+            last = out[-1]
+            if f.end > last.end:
+                out[-1] = replace(last, end=f.end, text=last.text + f.text[last.end - f.start:])
             continue
         out.append(f)
     return out
@@ -63,7 +71,9 @@ class RuleJudge:
     name: str = "rule"
 
     def scan(self, text: str) -> list[Finding]:
-        return merge_overlaps([f for d in self.detectors for f in d.find(text)])
+        half = text.translate(HALF_WIDTH)
+        found = [f for d in self.detectors for f in d.find(half)]
+        return merge_overlaps([replace(f, text=text[f.start:f.end]) for f in found])
 
     def judge_many(self, state: State, questions: dict[str, Question]) -> dict[str, JudgeResult]:
         text = state if isinstance(state, str) else str(state)

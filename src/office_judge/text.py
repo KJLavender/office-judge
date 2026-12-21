@@ -10,10 +10,16 @@ from judge_core.backends.rule import Finding
 from office_judge.detectors import LABELS
 
 
-def clean(text: str) -> str:
-    """Drop quoted reply lines, normalise whitespace, keep line breaks."""
-    lines = [ln.rstrip() for ln in text.replace("\r\n", "\n").split("\n")]
-    lines = [ln for ln in lines if not ln.lstrip().startswith(">")]
+_INVISIBLE = re.compile("[\u200b\u2060\ufeff]")  # zero-width characters can split up an ID number
+
+
+def clean(text: str, drop_quoted: bool = True) -> str:
+    """Drop quoted reply lines, normalise whitespace, keep line breaks.
+
+    The leak check passes drop_quoted=False: quoted lines leave with the message too."""
+    lines = [ln.rstrip() for ln in _INVISIBLE.sub("", text).replace("\r\n", "\n").split("\n")]
+    if drop_quoted:
+        lines = [ln for ln in lines if not ln.lstrip().startswith(">")]
     out = "\n".join(re.sub(r"[ \t　]+", " ", ln) for ln in lines)
     return re.sub(r"\n{3,}", "\n\n", out).strip()
 
@@ -40,10 +46,12 @@ def split_sentences(text: str) -> list[Sentence]:
                 break
             idx = seg.index(part, pos)
             pos = idx + len(part)
+            part = re.sub(r"^[\s>]+", "", part)  # quote markers are not part of the sentence
+            idx = pos - len(part)
             stripped = part.strip()
             if not stripped or re.fullmatch(r"[\W_]+", stripped):
                 continue
-            s = seg_start + idx + (len(part) - len(part.lstrip()))
+            s = seg_start + idx
             out.append(Sentence(s, s + len(stripped), stripped))
     return out
 

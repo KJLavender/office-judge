@@ -28,6 +28,15 @@ def kinds(text):
     ("token ghp_" + "a" * 36, ["github_token"]),
     ("api_key=sk-proj-abcdefghijklmnopqrstuvwx", ["api_key"]),
     ("密碼是 Hunter2024!", ["password"]),
+    ("密碼是Hunter2024!請收好", ["password"]),
+    ("密碼：Hunter2024！", ["password"]),
+    ("請問我的密碼是不是又過期了？", []),  # a question about a password, not a password
+    ("密碼：請洽資訊部同仁領取", []),
+    ("手機 0912-345-678 4111 1111 1111 1111", ["tw_mobile", "credit_card"]),
+    ("卡號 4111 1111 1111 1111 123", ["credit_card"]),  # card followed by its CVV
+    ("Amex 3782 822463 10005", ["credit_card"]),
+    ("手機 ０９１２３４５６７８", ["tw_mobile"]),  # full-width digits
+    ("身分證 Ａ１２３４５６７８９", ["tw_id"]),
     ("北極星要延期", ["codename"]),
     ("客戶是宏遠銀行", ["customer"]),
 ])
@@ -103,6 +112,36 @@ def test_dlp_never_sends_known_pii_to_judge(tmp_path):
     spy = FakeJudge(lambda s, qid, q: (seen.append((s, q.instructions)), 0.01)[1])
     OfficeJudge(primary=spy).dlp("身分證 A123456789，北極星下週上線。")
     assert seen and all("A123456789" not in s and "北極星" not in s and "北極星" not in ins for s, ins in seen)
+
+
+def test_no_job_sends_known_values_to_the_judge():
+    seen = []
+
+    def spy(state, qid, q):
+        seen.append(f"{state} {q.instructions}")
+        return 0.9 if q.kind == "noul" else (q.options[0], 0.9)
+
+    oj = OfficeJudge(primary=FakeJudge(spy))
+    r = oj.analyze("北極星要延期，宏遠銀行那邊請 Kevin 打 0912-345-678 通知。")
+    assert len(seen) >= 6
+    assert not any(v in s for s in seen for v in ("北極星", "宏遠銀行", "0912"))
+    assert "北極星" in r["actions"]["items"][0]["sentence"]  # the user still sees the real text
+
+
+def test_dlp_checks_quoted_reply_lines(oj):
+    r = oj.dlp("收到，謝謝。\n> 身分證 A123456789\n>> 下一季營收預估 3 億")
+    assert r.action == "mask" and r.sentences_checked == 3
+    assert "A123456789" not in r.masked_text and "3 億" not in r.masked_text
+
+
+def test_zero_width_characters_do_not_hide_an_id(oj):
+    assert oj.dlp("身分證 A1234\u200b56789").action == "mask"
+
+
+def test_mask_keeps_full_width_original():
+    text = "手機 ０９１２３４５６７８"
+    v = Vault()
+    assert v.unmask(v.mask_findings(text, RULE.scan(text))) == text
 
 
 def test_dlp_fails_closed(tmp_path):

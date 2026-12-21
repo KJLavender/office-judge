@@ -84,6 +84,7 @@ class ActionItem(BaseModel):
 class ActionResult(BaseModel):
     items: list[ActionItem]
     sentences_checked: int
+    unprocessed: int = 0  # sentences no model could judge; > 0 means the list may be incomplete
     postprocessed: bool
 
 
@@ -108,14 +109,15 @@ class OfficeJudge:
 
     # --- DLP (gating) ---
     def dlp(self, text: str, explain: bool = True) -> DlpResult:
-        text = clean(text)
+        text = clean(text, drop_quoted=False)
         findings = self.rule.scan(text)
         vault = Vault()
         masked = vault.mask_findings(text, findings)  # known formats never leave the process
         sentences = split_sentences(masked)
         pol = self.policies["dlp_sensitive"]
         items = {
-            f"dlp#{i}": Item(pol, pol.question(f"{pol.instructions}\n\n句子：「{s.text}」"), {"sentence": s.text})
+            f"dlp#{i}": Item(pol, pol.question(f"{pol.instructions}\n\n句子：「{s.text}」"), {"sentence": s.text},
+                             review_key=f"{pol.id}:{s.text}")
             for i, s in enumerate(sentences)
         }
         decisions = self.cascade.run(masked, items, pipeline="dlp") if items else {}
@@ -173,16 +175,17 @@ class OfficeJudge:
     def route_ticket(self, text: str) -> TicketResult:
         text = clean(text)
         vault = Vault()
-        masked = vault.mask_findings(text, [f for f in self.rule.scan(text) if f.category in ("pii", "secret")])
+        masked = vault.mask_findings(text, self.rule.scan(text))
         team_pol, urg_pol = self.policies["ticket_team"], self.policies["ticket_urgency"]
         req_pol = self.policies["ticket_is_request"]
         # The human fallback is applied below, only once we know this is a ticket,
         # so chat or meeting notes never land in the routing queue.
         team_no_human = team_pol.model_copy(update={"fallback": [x for x in team_pol.fallback if x != "human"]})
         team_q = team_pol.question(criteria=self.company["teams"])
+        review_key = f"{team_pol.id}:{masked}"
         items = {
             "is_request": Item(req_pol, req_pol.question()),
-            "team": Item(team_no_human, team_q),
+            "team": Item(team_no_human, team_q, review_key=review_key),
             "urgency": Item(urg_pol, urg_pol.question()),
         }
         d = self.cascade.run(masked, items, pipeline="ticket")
@@ -191,7 +194,7 @@ class OfficeJudge:
             return TicketResult(is_ticket=False, team=None, team_confidence=None,
                                 urgency=None, urgency_label=None, trace=trace)
         if d["team"].status != "decided" and "human" in team_pol.fallback and self.cascade.human:
-            self.cascade.human.enqueue(masked, "team", team_q)
+            self.cascade.human.enqueue(masked, "team", team_q, review_key=review_key)
             d["team"].status, d["team"].answer = "pending_human", None
             trace["team"] = _trace(d["team"])
         urgency = d["urgency"].answer
@@ -212,7 +215,7 @@ class OfficeJudge:
         text = clean(text)
         attendees = attendees or self.company.get("default_attendees", [])
         vault = Vault()
-        masked = vault.mask_findings(text, [f for f in self.rule.scan(text) if f.category in ("pii", "secret")])
+        masked = vault.mask_findings(text, self.rule.scan(text))
         sentences = split_sentences(masked)
         act_pol, own_pol = self.policies["is_action_item"], self.policies["action_owner"]
         owners = {name: f"與會者 {name}" for name in attendees}
@@ -253,7 +256,9 @@ class OfficeJudge:
         for a in found:
             a.sentence = vault.unmask(a.sentence)
             a.task = vault.unmask(a.task) if a.task else None
-        return ActionResult(items=found, sentences_checked=len(sentences), postprocessed=postprocessed)
+        unprocessed = sum(d[f"act#{i}"].status == "unprocessed" for i in range(len(sentences)))
+        return ActionResult(items=found, sentences_checked=len(sentences), unprocessed=unprocessed,
+                            postprocessed=postprocessed)
 
     def analyze(self, text: str, attendees: list[str] | None = None) -> dict[str, Any]:
         with ThreadPoolExecutor(max_workers=3) as ex:
