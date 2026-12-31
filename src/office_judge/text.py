@@ -5,9 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from judge_core.backends.rule import Finding
-
-from office_judge.detectors import LABELS
+from office_judge.detectors import LABELS, Finding
 
 
 def clean(text: str) -> str:

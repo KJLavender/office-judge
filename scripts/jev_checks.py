@@ -18,9 +18,9 @@ import sys
 import time
 from pathlib import Path
 
-from judge_core.backends import JevJudge
-from judge_core.eval import calibration
-from judge_core.types import Question
+from judge_core import JudgeRequest, Question
+from judge_core.calibration import ece
+from office_judge import backends
 from office_judge.pipelines import load_company
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,13 +39,16 @@ TICKETS = [
 ]
 
 
-def dlp_question(text: str) -> Question:
-    return Question(kind="noul", instructions=f"這句話是否透露客戶資料、個人資料、金鑰、或未公開的內部商業資訊？\n\n句子：「{text}」")
+def dlp_question(text: str, key: str = "q") -> Question:
+    return Question(key=key, kind="noul", instructions=f"這句話是否透露客戶資料、個人資料、金鑰、或未公開的內部商業資訊？\n\n句子：「{text}」")
 
 
 def judge(model):
-    price = {"price_per_input_token": 0.0} if BASE_URL else {}
-    return JevJudge(model=model, base_url=BASE_URL, timeout=60, **price)
+    return backends.jev(model, BASE_URL, timeout=60)
+
+
+def ask(jev, state, questions: list[Question]):
+    return jev.judge(JudgeRequest(state=state, questions=questions))
 
 
 def check_models(rows, models):
@@ -54,26 +57,27 @@ def check_models(rows, models):
         jev = judge(model)
         probs = []
         for r in rows:
-            probs.append(jev.judge_many(r["text"], {"q": dlp_question(r["text"])})["q"].probability)
+            probs.append(ask(jev, r["text"], [dlp_question(r["text"])]).answers["q"].value)
         labels = [r["label"] for r in rows]
         acc = sum((p >= 0.5) == y for p, y in zip(probs, labels)) / len(rows)
-        print(f"  {model}: accuracy {acc:.3f}  ECE {calibration(probs, labels).ece:.3f}  (n={len(rows)})")
+        print(f"  {model}: accuracy {acc:.3f}  ECE {ece(probs, labels):.3f}  (n={len(rows)})")
 
 
 def check_batching(rows, model):
     print(f"== 2. 合併送出 vs 逐題（{model}） ==")
     jev = judge(model)
     state = {"sentences": [r["text"] for r in rows]}
-    questions = {f"s{i}": dlp_question(r["text"]) for i, r in enumerate(rows)}
+    questions = [dlp_question(r["text"], f"s{i}") for i, r in enumerate(rows)]
     t0 = time.perf_counter()
-    batched = jev.judge_many(state, questions)
+    batched = ask(jev, state, questions)
     t_batch = time.perf_counter() - t0
     t0 = time.perf_counter()
-    single = {qid: jev.judge_many(state, {qid: q})[qid] for qid, q in questions.items()}
+    single = {q.key: ask(jev, state, [q]) for q in questions}
     t_single = time.perf_counter() - t0
-    diffs = [abs(batched[k].probability - single[k].probability) for k in questions]
-    flips = sum(batched[k].answer != single[k].answer for k in questions)
-    cost_b = sum(r.cost_usd for r in batched.values())
+    pairs = [(batched.answers[k].value, r.answers[k].value) for k, r in single.items()]
+    diffs = [abs(a - b) for a, b in pairs]
+    flips = sum((a >= 0.5) != (b >= 0.5) for a, b in pairs)
+    cost_b = batched.cost_usd
     cost_s = sum(r.cost_usd for r in single.values())
     print(f"  max |Δp| {max(diffs):.3f}  answer flips {flips}/{len(questions)}")
     print(f"  wall time batched {t_batch:.2f}s vs single {t_single:.2f}s;  cost ${cost_b:.6f} vs ${cost_s:.6f}")
@@ -86,12 +90,12 @@ def check_choice_order(model):
     agree = 0
     for t in TICKETS:
         items = list(teams.items())
-        a = jev.judge_many(t, {"q": Question(kind="choice", instructions="這張工單應該由哪個團隊處理？", criteria=dict(items))})["q"]
+        a = ask(jev, t, [Question(key="q", kind="choice", instructions="這張工單應該由哪個團隊處理？", criteria=dict(items))]).answers["q"]
         random.shuffle(items)
-        b = jev.judge_many(t, {"q": Question(kind="choice", instructions="這張工單應該由哪個團隊處理？", criteria=dict(items))})["q"]
-        agree += a.answer == b.answer
-        flag = "" if a.answer == b.answer else "  <-- changed"
-        print(f"  {t[:20]:22} {a.answer:10} {a.confidence:.2f} | {b.answer:10} {b.confidence:.2f}{flag}")
+        b = ask(jev, t, [Question(key="q", kind="choice", instructions="這張工單應該由哪個團隊處理？", criteria=dict(items))]).answers["q"]
+        agree += a.value == b.value
+        flag = "" if a.value == b.value else "  <-- changed"
+        print(f"  {t[:20]:22} {a.value:10} {a.confidence:.2f} | {b.value:10} {b.confidence:.2f}{flag}")
     print(f"  agreement {agree}/{len(TICKETS)}")
 
 

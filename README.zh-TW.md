@@ -4,7 +4,7 @@
 
 office-judge 讀員工每天寫的信件、聊天訊息和會議記錄，做三件事：擋下洩漏機密的訊息、把客服工單分給對的團隊、抓出待辦事項。它處理的是繁體中文。
 
-每個決定都是一個是非題或選擇題，交給「評審」判斷。評審是一條串起來的鏈：先用便宜的規則，再用小型 decision model（Jev 或開源的 Kev-4B），小模型沒把握的才交給通用的 LLM（Claude），最後是人工審核佇列。這條鏈寫在 `judge-core`，是放在這個 repo 裡的一個小函式庫。
+每個決定都是一個是非題或選擇題，交給「評審」判斷。評審是一條串起來的鏈：先用便宜的規則，再用小型 decision model（Jev 或開源的 Kev-4B），小模型沒把握的才交給通用的 LLM（Claude），最後是人工審核佇列。這條鏈來自 [judge-core](https://github.com/KJLavender/judge-core)，是我幾個專案共用的小函式庫。
 
 ![Demo：間接外洩被抓到；不確定的句子依序經過規則、Kev-4B、Claude、人工佇列](docs/demo-indirect.png)
 
@@ -60,7 +60,7 @@ LLM（灰色的問題一次送）--信心夠--> 決定
 
 ```bash
 uv sync --extra eval
-uv run pytest                                  # 53 個測試
+uv run pytest                                  # 38 個測試
 uv run uvicorn office_judge.app:app --reload   # http://127.0.0.1:8000
 ```
 
@@ -110,8 +110,7 @@ LLM 救援率是指：灰色地帶裡，LLM 推翻 Jev 而且推翻正確的比�
 ## 目錄
 
 ```
-src/judge_core/      Judge 介面、Jev／LLM／Rule／Human／Fake 後端、串接、policy、稽核、評估
-src/office_judge/    偵測器、文字處理（斷句、可還原遮罩）、三件工作、policies/*.yaml、company.yaml、網頁
+src/office_judge/    評審設定和 LLM 提示詞（backends.py）、偵測器、文字處理（斷句、可還原遮罩）、三件工作、policies/*.yaml、company.yaml、網頁
 scripts/             demo.sh、serve_local.sh、toy_eval、jev_checks、gen_data、bench_dlp、validate_dlp、validate_pipeline
 data/toy_dlp.jsonl   20 筆人工標註句子
 data/out/            100 則的調參與驗證資料、benchmark 輸出、人工標註用的表格

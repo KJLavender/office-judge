@@ -18,12 +18,13 @@ import sys
 import time
 from pathlib import Path
 
-from judge_core.backends import JevJudge
+from judge_core import JudgeRequest
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bench_dlp import VARIANTS, auc, run_llm  # noqa: E402
 
-from office_judge.detectors import build_rule_judge  # noqa: E402
+from office_judge.backends import jev  # noqa: E402
+from office_judge.detectors import build_scanner  # noqa: E402
 from office_judge.pipelines import load_company  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -85,7 +86,7 @@ def main() -> None:
     args = ap.parse_args()
 
     company = load_company()
-    rule = build_rule_judge(company["codenames"], company["customers"])
+    rule = build_scanner(company["codenames"], company["customers"])
     dev, val = load(args.dev), load(args.val)
     dev_cache = Path(args.dev).parent / (Path(args.dev).stem + "_cache")
     dev_kev = json.loads((dev_cache / "kev-4b__zh_criteria.json").read_text(encoding="utf-8"))["probs"]
@@ -106,11 +107,11 @@ def main() -> None:
         val_kev = json.loads(f.read_text(encoding="utf-8"))["probs"]
         lat = json.loads(f.read_text(encoding="utf-8"))["lat"]
     else:
-        judge = JevJudge(base_url=args.kev, model="kev-4b", api_key="", timeout=120, price_per_input_token=0.0)
+        judge = jev("kev-4b", args.kev, timeout=120)
         val_kev, lat = [], []
         for r in val:
             t0 = time.perf_counter()
-            val_kev.append(judge.judge_many(r["text"], {"q": VARIANTS["zh+criteria"](r["text"])})["q"].probability)
+            val_kev.append(judge.judge(JudgeRequest(state=r["text"], questions=[VARIANTS["zh+criteria"](r["text"])])).answers["q"].value)
             lat.append((time.perf_counter() - t0) * 1000)
         f.write_text(json.dumps({"probs": val_kev, "lat": lat}), encoding="utf-8")
     val_llm = run_llm(val, val_cache)["zh+criteria"]["probs"]

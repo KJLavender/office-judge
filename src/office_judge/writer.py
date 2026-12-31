@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from judge_core.backends.llm import DEFAULT_MODEL, claude_json
+from office_judge.backends import DEFAULT_MODEL, claude_json
 
 
 class Writer(Protocol):

@@ -2,13 +2,13 @@ import datetime as dt
 
 import pytest
 
-from judge_core.backends import FakeJudge, HumanQueue
+from judge_core import FakeJudge, Store
 from office_judge.demo_backend import demo_judge
-from office_judge.detectors import build_rule_judge, valid_tw_id, valid_ubn
+from office_judge.detectors import build_scanner, valid_tw_id, valid_ubn
 from office_judge.pipelines import OfficeJudge
 from office_judge.text import Vault, split_sentences
 
-RULE = build_rule_judge(["北極星"], ["宏遠銀行"])
+RULE = build_scanner(["北極星"], ["宏遠銀行"])
 
 
 def kinds(text):
@@ -69,7 +69,7 @@ class FakeWriter:
 
 @pytest.fixture
 def oj(tmp_path):
-    return OfficeJudge(primary=demo_judge(), writer=FakeWriter(), human=HumanQueue(str(tmp_path / "q.db")))
+    return OfficeJudge(primary=demo_judge(), writer=FakeWriter(), store=Store(tmp_path / "decisions.db"))
 
 
 def test_dlp_pass(oj):
@@ -94,13 +94,33 @@ def test_dlp_blocks_secrets(oj):
 def test_dlp_gray_sentence_blocks_pending_review(oj):
     r = oj.dlp("這是內部的系統說明。")  # demo judge: gray, no LLM -> human queue
     assert r.action == "block"
-    assert r.flagged[0].status == "pending_human"
-    assert len(oj.cascade.human.pending()) == 1
+    assert r.flagged[0].status == "queued"
+    [item] = oj.cascade.store.pending()
+    # once a person says it is fine, the same message goes through
+    oj.cascade.store.label(item["id"], False)
+    assert oj.dlp("這是內部的系統說明。").action == "pass"
 
+
+def test_dlp_gray_without_a_review_queue_never_passes():
+    r = OfficeJudge(primary=demo_judge()).dlp("這是內部的系統說明。")
+    assert r.action == "block" and r.flagged[0].status == "fallback"
+
+
+def test_dlp_llm_settles_gray_sentences_in_one_call():
+    llm = FakeJudge(lambda state, q: 0.02, name="llm:fake")
+    r = OfficeJudge(primary=demo_judge(), llm=llm).dlp("這是內部的系統說明。\n那是內部的流程說明。\n謝謝大家。")
+    assert r.action == "pass"
+    assert len(llm.requests) == 1 and len(llm.requests[0].questions) == 2
+
+
+@pytest.mark.parametrize("model,action", [("kev-4b", "pass"), ("jev-1.14.0", "block")])
+def test_dlp_thresholds_depend_on_the_model(model, action):
+    primary = FakeJudge(lambda state, q: 0.1, name=model)  # kev-4b may say no up to 0.15, others up to 0.05
+    assert OfficeJudge(primary=primary).dlp("一般內容。").action == action
 
 def test_dlp_never_sends_known_pii_to_judge(tmp_path):
     seen = []
-    spy = FakeJudge(lambda s, qid, q: (seen.append((s, q.instructions)), 0.01)[1])
+    spy = FakeJudge(lambda s, q: (seen.append((s, q.instructions)), 0.01)[1])
     OfficeJudge(primary=spy).dlp("身分證 A123456789，北極星下週上線。")
     assert seen and all("A123456789" not in s and "北極星" not in s and "北極星" not in ins for s, ins in seen)
 
@@ -108,7 +128,7 @@ def test_dlp_never_sends_known_pii_to_judge(tmp_path):
 def test_dlp_fails_closed(tmp_path):
     down = FakeJudge(lambda *a: None, fail=True)
     r = OfficeJudge(primary=down).dlp("一般內容。")
-    assert r.action == "block" and r.flagged[0].status == "failsafe"
+    assert r.action == "block" and r.flagged[0].status == "fallback"
 
 
 def test_ticket_routing(oj):
@@ -118,7 +138,11 @@ def test_ticket_routing(oj):
 
 def test_ticket_unclear_goes_to_human(oj):
     r = oj.route_ticket("你好，我的東西壞了沒辦法用")
-    assert r.team is None and r.trace["team"]["status"] == "pending_human"
+    assert r.team is None and r.trace["team"]["status"] == "queued"
+    [item] = oj.cascade.store.pending("team")
+    oj.cascade.store.label(item["id"], "Facilities")
+    r = oj.route_ticket("你好，我的東西壞了沒辦法用")
+    assert r.team == "Facilities" and r.trace["team"]["decided_by"] == "human"
 
 
 def test_actions(oj):
@@ -129,7 +153,7 @@ def test_actions(oj):
     assert "志明" in sentences[0] and r.items[0].owner == "志明"
     assert r.items[0].due_date == "2026-11-04"
     # one primary call for all sentences and all questions
-    assert len(oj.cascade.primary.calls) == 1
+    assert len(oj.cascade.judges["jev"].requests) == 1
 
 
 def test_analyze_runs_all_three(oj):
@@ -143,4 +167,4 @@ def test_analyze_runs_all_three(oj):
 def test_non_ticket_skips_routing_and_queue(oj):
     r = oj.route_ticket("今天天氣很好，大家中午一起吃飯吧。")
     assert r.is_ticket is False and r.team is None
-    assert oj.cascade.human.pending() == []
+    assert oj.cascade.store.pending() == []

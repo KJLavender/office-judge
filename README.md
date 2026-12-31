@@ -4,7 +4,7 @@
 
 office-judge reads the emails, chat messages and meeting notes that employees write, and does three jobs on them: it stops messages that leak confidential information, sends support tickets to the right team, and pulls out action items. It works in Traditional Chinese.
 
-Each decision is a yes/no or pick-one question put to a "judge". The judge is a chain: cheap rules first, then a small decision model (Jev or the open Kev-4B), then a general LLM (Claude) for the cases the small model is unsure about, then a human review queue. This chain lives in `judge-core`, a small library inside this repo.
+Each decision is a yes/no or pick-one question put to a "judge". The judge is a chain: cheap rules first, then a small decision model (Jev or the open Kev-4B), then a general LLM (Claude) for the cases the small model is unsure about, then a human review queue. This chain comes from [judge-core](https://github.com/KJLavender/judge-core), a small library I share between projects.
 
 ![Demo: an indirect leak is caught; the uncertain sentence goes through rule, Kev-4B, Claude, then the human queue](docs/demo-indirect.png)
 
@@ -60,7 +60,7 @@ You need Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync --extra eval
-uv run pytest                                  # 53 tests
+uv run pytest                                  # 38 tests
 uv run uvicorn office_judge.app:app --reload   # http://127.0.0.1:8000
 ```
 
@@ -110,8 +110,7 @@ The LLM rescue rate is the share of gray-zone items where the LLM overruled Jev 
 ## Layout
 
 ```
-src/judge_core/      Judge interface, Jev / LLM / Rule / Human / Fake backends, cascade, policies, audit, eval
-src/office_judge/    detectors, text handling (sentence split, reversible masking), the three jobs,
+src/office_judge/    judge setup and the LLM prompt (backends.py), detectors, text handling (sentence split, reversible masking), the three jobs,
                      policies/*.yaml, company.yaml, web app
 scripts/             demo.sh, serve_local.sh, toy_eval, jev_checks, gen_data, bench_dlp, validate_dlp, validate_pipeline
 data/toy_dlp.jsonl   20 hand-labelled sentences

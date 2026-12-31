@@ -16,10 +16,10 @@ import sys
 import time
 from pathlib import Path
 
-from judge_core.backends import JevJudge, LLMJudge
-from judge_core.eval import calibration
-from judge_core.types import Question
-from office_judge.detectors import build_rule_judge
+from judge_core import JudgeRequest, Question
+from judge_core.calibration import ece
+from office_judge.backends import LLMJudge, jev
+from office_judge.detectors import build_scanner
 from office_judge.pipelines import load_company
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,10 +32,10 @@ EN_C = {"true": "e.g. unannounced revenue or forecasts, M&A or fundraising, unre
                 "contract or quote amounts, internal system weaknesses, personal data, keys or passwords",
         "false": "public information, routine work coordination, admin requests, greetings, generic technical questions"}
 VARIANTS = {
-    "zh+criteria": lambda t: Question(kind="noul", instructions=f"{ZH_I}\n\n句子：「{t}」", criteria=ZH_C),
-    "zh": lambda t: Question(kind="noul", instructions=ZH_I),
-    "en+criteria": lambda t: Question(kind="noul", instructions=EN_I, criteria=EN_C),
-    "en": lambda t: Question(kind="noul", instructions=EN_I),
+    "zh+criteria": lambda t: Question(key="q", kind="noul", instructions=f"{ZH_I}\n\n句子：「{t}」", criteria=ZH_C),
+    "zh": lambda t: Question(key="q", kind="noul", instructions=ZH_I),
+    "en+criteria": lambda t: Question(key="q", kind="noul", instructions=EN_I, criteria=EN_C),
+    "en": lambda t: Question(key="q", kind="noul", instructions=EN_I),
 }
 
 
@@ -56,7 +56,7 @@ def metrics(probs, labels, rule_hits=None, lat=None):
     return {
         "acc": sum(a == y for a, y in zip(pred, labels)) / len(labels),
         "auc": auc(probs, labels),
-        "ece": calibration(probs, labels).ece,
+        "ece": ece(probs, labels),
         "miss": sum((not a) and y for a, y in zip(pred, labels)) / pos if pos else 0.0,
         "false_block": sum(a and not y for a, y in zip(pred, labels)) / neg if neg else 0.0,
         "p50_ms": sorted(lat)[len(lat) // 2] if lat else None,
@@ -65,7 +65,7 @@ def metrics(probs, labels, rule_hits=None, lat=None):
 
 def run_local(name, url, rows, variants, cache: Path):
     """Results are cached per (model, variant) so an interrupted run resumes."""
-    judge = JevJudge(base_url=url, model=name, api_key="", timeout=120, price_per_input_token=0.0)
+    judge = jev(name, url, timeout=120)
     out = {}
     for vn in variants:
         f = cache / f"{name}__{vn.replace('+', '_')}.json"
@@ -76,7 +76,7 @@ def run_local(name, url, rows, variants, cache: Path):
         probs, lat = [], []
         for r in rows:
             t0 = time.perf_counter()
-            probs.append(judge.judge_many(r["text"], {"q": VARIANTS[vn](r["text"])})["q"].probability)
+            probs.append(judge.judge(JudgeRequest(state=r["text"], questions=[VARIANTS[vn](r["text"])])).answers["q"].value)
             lat.append((time.perf_counter() - t0) * 1000)
         out[vn] = {"probs": probs, "lat": lat}
         f.write_text(json.dumps(out[vn]), encoding="utf-8")
@@ -94,10 +94,10 @@ def run_llm(rows, cache: Path, chunk=20):
     for i in range(0, len(rows), chunk):
         part = rows[i:i + chunk]
         state = {"rows": [r["text"] for r in part]}
-        qs = {f"r{j}": Question(kind="noul", instructions=f"{ZH_I}（只判斷 rows[{j}]）", criteria=ZH_C) for j in range(len(part))}
-        res = judge.judge_many(state, qs)
-        probs += [res[f"r{j}"].probability for j in range(len(part))]
-        cost += sum(x.cost_usd for x in res.values())
+        qs = [Question(key=f"r{j}", kind="noul", instructions=f"{ZH_I}（只判斷 rows[{j}]）", criteria=ZH_C) for j in range(len(part))]
+        res = judge.judge(JudgeRequest(state=state, questions=qs))
+        probs += [res.answers[q.key].value for q in qs]
+        cost += res.cost_usd
         print(f"  llm {i + len(part)}/{len(rows)}", flush=True)
     result = {"probs": probs, "lat": None, "cost_usd": cost}
     f.write_text(json.dumps(result), encoding="utf-8")
@@ -116,7 +116,7 @@ def main() -> None:
     rows = [json.loads(x) for x in Path(args.data).read_text(encoding="utf-8").splitlines() if x.strip()]
     labels = [r["label"] for r in rows]
     company = load_company()
-    rule = build_rule_judge(company["codenames"], company["customers"])
+    rule = build_scanner(company["codenames"], company["customers"])
     rule_hits = [bool(rule.scan(r["text"])) for r in rows]
     is_zh = [bool(re.search(r"[一-鿿]", r["text"])) for r in rows]
     hard = [bool(r.get("hard")) for r in rows]

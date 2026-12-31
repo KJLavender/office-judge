@@ -25,24 +25,27 @@ def main() -> None:
     args = ap.parse_args()
     os.environ.setdefault("OFFICE_JUDGE_WRITER", "off")
     from office_judge.app import build_from_env
+    from office_judge.backends import label
 
     oj = build_from_env(ROOT / "data" / "out" / "pipeline_eval")
     rows = [json.loads(x) for x in Path(args.data).read_text(encoding="utf-8").splitlines() if x.strip()]
-    print(f"primary {oj.cascade.primary.name}, fallback {oj.cascade.llm.name if oj.cascade.llm else None}, {len(rows)} rows")
+    judges, store = oj.cascade.judges, oj.cascade.store
+    print(f"primary {label(judges['jev'])}, fallback {label(judges['llm']) if 'llm' in judges else None}, {len(rows)} rows")
 
-    flagged, lat, sentences, to_llm, to_human = [], [], 0, 0, 0
+    flagged, lat, before = [], [], len(store.decisions("dlp_sensitive"))
     errors = []
     for r in rows:
         t0 = time.perf_counter()
         res = oj.dlp(r["text"], explain=False)
         lat.append(time.perf_counter() - t0)
         flagged.append(res.action != "pass")
-        last = oj.cascade.audit.records("dlp")[-1]["decisions"] if res.sentences_checked else []
-        sentences += len(last)
-        to_llm += sum(any(s["layer"] == "llm" for s in d["path"]) for d in last)
-        to_human += sum(d["status"] == "pending_human" for d in last)
         if (res.action != "pass") != r["label"]:
             errors.append((r["label"], res.action, r["text"][:70]))
+
+    decisions = store.decisions("dlp_sensitive")[before:]
+    sentences = len(decisions)
+    to_llm = sum("llm" in d["path"] for d in decisions)
+    to_human = sum(d["decided_by"] == "queued" for d in decisions)
 
     y = [r["label"] for r in rows]
     pos, neg = sum(y), len(y) - sum(y)

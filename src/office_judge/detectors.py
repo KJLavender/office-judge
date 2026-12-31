@@ -1,14 +1,66 @@
 """Deterministic detectors: Taiwan PII (with checksums), cards, secrets, company lexicons.
 
 Presidio ships no Taiwan recognizers, so these are written from the official
-check-digit rules. Every pattern here is cheap, local and exact.
+check-digit rules. Every pattern here is cheap, local and exact. They report *where*
+they matched, so the text can be masked before any model sees it.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+from typing import Callable
 
-from judge_core.backends.rule import Detector, RuleJudge, lexicon_detector
+
+@dataclass(frozen=True)
+class Finding:
+    start: int
+    end: int
+    text: str
+    detector: str
+    category: str  # e.g. pii, secret, codename
+
+
+@dataclass
+class Detector:
+    name: str
+    category: str
+    pattern: re.Pattern[str]
+    validate: Callable[[str], bool] | None = None
+    group: int = 0
+
+    def find(self, text: str) -> list[Finding]:
+        out = []
+        for m in self.pattern.finditer(text):
+            s = m.group(self.group)
+            if self.validate is None or self.validate(s):
+                out.append(Finding(m.start(self.group), m.end(self.group), s, self.name, self.category))
+        return out
+
+
+def lexicon_detector(name: str, category: str, terms: list[str]) -> Detector:
+    terms = sorted({t for t in terms if t}, key=len, reverse=True)
+    pattern = re.compile("|".join(re.escape(t) for t in terms), re.IGNORECASE) if terms else re.compile(r"(?!x)x")
+    return Detector(name, category, pattern)
+
+
+def merge_overlaps(findings: list[Finding]) -> list[Finding]:
+    """Keep the longest finding where spans overlap; sort by position."""
+    out: list[Finding] = []
+    for f in sorted(findings, key=lambda f: (f.start, -(f.end - f.start))):
+        if out and f.start < out[-1].end:
+            continue
+        out.append(f)
+    return out
+
+
+@dataclass
+class Scanner:
+    detectors: list[Detector]
+
+    def scan(self, text: str) -> list[Finding]:
+        return merge_overlaps([f for d in self.detectors for f in d.find(text)])
+
 
 # National ID / ARC first-letter codes (A=10 ... Z=33, with the historic I/O/W/X/Y/Z gaps)
 LETTER_CODES = dict(zip("ABCDEFGHJKLMNPQRSTUVXYWZIO", range(10, 36)))
@@ -110,9 +162,9 @@ SECRET_DETECTORS = [
 ]
 
 
-def build_rule_judge(codenames: list[str], customers: list[str]) -> RuleJudge:
+def build_scanner(codenames: list[str], customers: list[str]) -> Scanner:
     detectors = PII_DETECTORS + SECRET_DETECTORS + [
         lexicon_detector("codename", "codename", codenames),
         lexicon_detector("customer", "customer", customers),
     ]
-    return RuleJudge(detectors=detectors)
+    return Scanner(detectors)
