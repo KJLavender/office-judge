@@ -16,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-from judge_core.backends.llm import claude_json
+from office_judge.backends import claude_json
 from office_judge.pipelines import load_company
 
 ROOT = Path(__file__).resolve().parent.parent

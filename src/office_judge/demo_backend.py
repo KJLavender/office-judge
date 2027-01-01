@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import re
 
-from judge_core.backends.fake import FakeJudge
-from judge_core.types import Question, State
+from judge_core import FakeJudge, Question
+from judge_core.types import State
 
 SENSITIVE = ["營收", "財測", "併購", "募資", "未公開", "尚未公布", "合約金額", "報價", "客戶名單", "漏洞", "毛利", "裁員"]
 MAYBE_SENSITIVE = ["預計", "財報", "內部", "機密", "架構"]
@@ -30,7 +30,7 @@ def _quoted(instructions: str, label: str) -> str:
     return m.group(1) if m else ""
 
 
-def _respond(state: State, qid: str, q: Question):
+def _respond(state: State, q: Question):
     ins = q.instructions
     if "透露客戶資料" in ins:
         s = _quoted(ins, "句子")

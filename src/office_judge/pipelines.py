@@ -14,11 +14,9 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
-from judge_core import AuditLog, Cascade, Decision, Item, load_policies
-from judge_core.backends.human import HumanQueue
-from judge_core.types import Judge
+from judge_core import Answer, Cascade, Decision, HumanQueue, Item, Judge, JudgeRequest, Store, load_policies
 
-from office_judge.detectors import LABELS, build_rule_judge
+from office_judge.detectors import LABELS, build_scanner
 from office_judge.text import Vault, clean, split_sentences, window
 from office_judge.writer import Writer
 
@@ -30,15 +28,25 @@ def load_company(path: str | Path | None = None) -> dict[str, Any]:
     return yaml.safe_load(Path(path or HERE / "company.yaml").read_text(encoding="utf-8"))
 
 
+def _last_answer(d: Decision) -> Answer | None:
+    """What the last judge that answered said, whether or not it was sure enough."""
+    return next((Answer.model_validate(t["answer"]) for t in reversed(d.tiers) if t.get("answer")), None)
+
+
 def _trace(d: Decision) -> dict[str, Any]:
-    return {
-        "status": d.status,
-        "decided_by": d.decided_by,
-        "path": [
-            {k: v for k, v in s.model_dump().items() if v not in (None, "", 0.0) or k == "layer"}
-            for s in d.path
-        ],
-    }
+    path = []
+    for t in d.tiers:
+        step = {"layer": t["judge"], "model": t.get("model"), "latency_ms": t.get("latency_ms"), "cost_usd": t.get("cost_usd")}
+        if "error" in t:
+            step |= {"outcome": "error", "error": t["error"]}
+        elif not t["answer"]:
+            step["outcome"] = "queued" if "queued_id" in t else "skipped"
+        else:
+            a = t["answer"]
+            step |= {"outcome": "decided" if t["accepted"] else "gray", "confidence": a["confidence"]}
+            step |= {"answer": a["value"] >= 0.5, "probability": a["value"]} if a["kind"] == "noul" else {"answer": a["value"]}
+        path.append({k: v for k, v in step.items() if v is not None})
+    return {"status": d.status, "decided_by": d.decided_by, "path": path}
 
 
 # ---------- results ----------
@@ -95,30 +103,35 @@ class OfficeJudge:
         primary: Judge,
         llm: Judge | None = None,
         writer: Writer | None = None,
-        human: HumanQueue | None = None,
-        audit: AuditLog | None = None,
+        store: Store | None = None,  # keeps the audit log and the human review queue; without it nobody reviews
         company: dict[str, Any] | None = None,
         policy_dir: str | Path | None = None,
     ):
         self.company = company or load_company()
-        self.policies = load_policies(Path(policy_dir or HERE / "policies"))
-        self.rule = build_rule_judge(self.company.get("codenames", []), self.company.get("customers", []))
-        self.cascade = Cascade(primary=primary, llm=llm, human=human, audit=audit)
+        self.human = HumanQueue(store) if store else None
+        judges = {"jev": primary, "llm": llm, "human": self.human}
+        judges = {k: j for k, j in judges.items() if j}
+        self.policies = {
+            p.id: p.model_copy(update={"fallback": [t for t in p.fallback if t in judges]})
+            for p in load_policies(Path(policy_dir or HERE / "policies"))
+        }
+        self.scanner = build_scanner(self.company.get("codenames", []), self.company.get("customers", []))
+        self.cascade = Cascade(list(self.policies.values()), judges, store)
         self.writer = writer
 
     # --- DLP (gating) ---
     def dlp(self, text: str, explain: bool = True) -> DlpResult:
         text = clean(text)
-        findings = self.rule.scan(text)
+        findings = self.scanner.scan(text)
         vault = Vault()
         masked = vault.mask_findings(text, findings)  # known formats never leave the process
         sentences = split_sentences(masked)
         pol = self.policies["dlp_sensitive"]
         items = {
-            f"dlp#{i}": Item(pol, pol.question(f"{pol.instructions}\n\n句子：「{s.text}」"), {"sentence": s.text})
+            f"dlp#{i}": Item(pol, pol.to_question(text=f"{pol.question}\n\n句子：「{s.text}」"), {"sentence": s.text})
             for i, s in enumerate(sentences)
         }
-        decisions = self.cascade.run(masked, items, pipeline="dlp") if items else {}
+        decisions = self.cascade.run_items(masked, items) if items else {}
 
         reasons: list[str] = []
         secrets = sorted({LABELS[f.detector] for f in findings if f.category == "secret"})
@@ -135,9 +148,10 @@ class OfficeJudge:
         flagged, to_mask, unresolved = [], [], []
         for i, s in enumerate(sentences):
             d = decisions[f"dlp#{i}"]
-            if d.answer is not True:
+            if d.decision is not True:
                 continue
-            prob = next((st.probability for st in reversed(d.path) if st.probability is not None), None)
+            last = _last_answer(d)
+            prob = float(last.value) if last else None
             flagged.append(SentenceFlag(index=i, text=s.text, status=d.status, probability=prob, trace=_trace(d)))
             (to_mask if d.status == "decided" else unresolved).append(s)
 
@@ -173,33 +187,39 @@ class OfficeJudge:
     def route_ticket(self, text: str) -> TicketResult:
         text = clean(text)
         vault = Vault()
-        masked = vault.mask_findings(text, [f for f in self.rule.scan(text) if f.category in ("pii", "secret")])
+        masked = vault.mask_findings(text, [f for f in self.scanner.scan(text) if f.category in ("pii", "secret")])
         team_pol, urg_pol = self.policies["ticket_team"], self.policies["ticket_urgency"]
         req_pol = self.policies["ticket_is_request"]
         # The human fallback is applied below, only once we know this is a ticket,
         # so chat or meeting notes never land in the routing queue.
         team_no_human = team_pol.model_copy(update={"fallback": [x for x in team_pol.fallback if x != "human"]})
-        team_q = team_pol.question(criteria=self.company["teams"])
+        team_q = team_pol.to_question(key="team", criteria=self.company["teams"])
         items = {
-            "is_request": Item(req_pol, req_pol.question()),
+            "is_request": Item(req_pol),
             "team": Item(team_no_human, team_q),
-            "urgency": Item(urg_pol, urg_pol.question()),
+            "urgency": Item(urg_pol),
         }
-        d = self.cascade.run(masked, items, pipeline="ticket")
+        d = self.cascade.run_items(masked, items)
         trace = {k: _trace(d[k]) for k in ("is_request", "team", "urgency")}
-        if d["is_request"].answer is False:
+        if d["is_request"].decision is False:
             return TicketResult(is_ticket=False, team=None, team_confidence=None,
                                 urgency=None, urgency_label=None, trace=trace)
-        if d["team"].status != "decided" and "human" in team_pol.fallback and self.cascade.human:
-            self.cascade.human.enqueue(masked, "team", team_q)
-            d["team"].status, d["team"].answer = "pending_human", None
-            trace["team"] = _trace(d["team"])
-        urgency = d["urgency"].answer
+        team, confidence = d["team"].decision, a.confidence if (a := _last_answer(d["team"])) else None
+        if d["team"].status != "decided" and "human" in team_pol.fallback:
+            # someone may have routed this very ticket before; otherwise it joins the queue
+            reviewed = self.human.judge(JudgeRequest(state=masked, questions=[team_q])).answers.get("team")  # type: ignore[union-attr]
+            if reviewed:
+                team, confidence = reviewed.value, reviewed.confidence
+                trace["team"] |= {"status": "decided", "decided_by": "human"}
+            else:
+                trace["team"]["status"] = "queued"
+        answer = _last_answer(d["urgency"])
+        urgency = answer.expected_level if answer else None
         levels = urg_pol.criteria or []
         label = levels[min(len(levels) - 1, max(0, round(urgency)))].split("：")[0] if urgency is not None else None
         return TicketResult(
-            team=d["team"].answer,
-            team_confidence=d["team"].confidence,
+            team=team,
+            team_confidence=confidence,
             urgency=urgency,
             urgency_label=label,
             trace=trace,
@@ -212,7 +232,7 @@ class OfficeJudge:
         text = clean(text)
         attendees = attendees or self.company.get("default_attendees", [])
         vault = Vault()
-        masked = vault.mask_findings(text, [f for f in self.rule.scan(text) if f.category in ("pii", "secret")])
+        masked = vault.mask_findings(text, [f for f in self.scanner.scan(text) if f.category in ("pii", "secret")])
         sentences = split_sentences(masked)
         act_pol, own_pol = self.policies["is_action_item"], self.policies["action_owner"]
         owners = {name: f"與會者 {name}" for name in attendees}
@@ -221,20 +241,21 @@ class OfficeJudge:
         for i, s in enumerate(sentences):
             before, after = window(sentences, i)
             ctx = f"\n\n前文：「{before}」\n本句：「{s.text}」\n後文：「{after}」"
-            items[f"act#{i}"] = Item(act_pol, act_pol.question(act_pol.instructions + ctx))
+            items[f"act#{i}"] = Item(act_pol, act_pol.to_question(text=act_pol.question + ctx))
             # speculative: asked for every sentence in the same request, used only for action items
-            items[f"own#{i}"] = Item(own_pol, own_pol.question(own_pol.instructions + ctx, criteria=owners))
-        d = self.cascade.run({"attendees": attendees, "text": masked}, items, pipeline="actions") if items else {}
+            items[f"own#{i}"] = Item(own_pol, own_pol.to_question(text=own_pol.question + ctx, criteria=owners))
+        d = self.cascade.run_items({"attendees": attendees, "text": masked}, items) if items else {}
 
         found: list[ActionItem] = []
         for i, s in enumerate(sentences):
             act = d[f"act#{i}"]
-            if act.answer is not True:
+            if act.decision is not True:
                 continue
-            own = d[f"own#{i}"]
-            owner = own.answer if own.answer not in (None, UNASSIGNED) else None
-            prob = next((st.probability for st in act.path if st.probability is not None), None)
-            found.append(ActionItem(index=i, sentence=s.text, owner=owner, owner_confidence=own.confidence, probability=prob))
+            own, own_answer = d[f"own#{i}"], _last_answer(d[f"own#{i}"])
+            owner = own.decision if own.decision not in (None, UNASSIGNED) else None
+            found.append(ActionItem(index=i, sentence=s.text, owner=owner,
+                                    owner_confidence=own_answer.confidence if own_answer else None,
+                                    probability=float(_last_answer(act).value)))  # type: ignore[union-attr]
 
         postprocessed = False
         if found and self.writer:
