@@ -11,18 +11,27 @@ import os
 import time
 from typing import Any
 
+import httpx
+
 from judge_core import Answer, JevJudge, JudgeError, JudgeRequest, JudgeResult, Question
 from judge_core.judges.fake import spread
 from judge_core.judges.llm import claude_cli_runner
 
 DEFAULT_MODEL = os.environ.get("JUDGE_LLM_MODEL", "sonnet")
+TYPESAFE = "https://api.typesafe.ai"
 
 
-def jev(model: str | None = None, base_url: str | None = None, timeout: float = 10.0) -> JevJudge:
-    """TypeSafe's Jev, or any server that speaks the same format (jev-rs, llama.cpp)."""
-    base = (base_url or os.environ.get("TYPESAFE_BASE_URL") or "https://api.typesafe.ai").rstrip("/")
+def jev(model: str | None = None, base_url: str | None = None, timeout: float | None = None) -> JevJudge:
+    """TypeSafe's Jev, or any server that speaks the same format (jev-rs, llama.cpp).
+
+    timeout: seconds; default TYPESAFE_TIMEOUT, else 10 on TypeSafe and 120 elsewhere, because a local model
+    on CPU needs about 1 s per question."""
+    base = (base_url or os.environ.get("TYPESAFE_BASE_URL") or TYPESAFE).rstrip("/")
+    if timeout is None:
+        timeout = float(os.environ.get("TYPESAFE_TIMEOUT") or (10 if base == TYPESAFE else 120))
     return JevJudge(model=model or os.environ.get("TYPESAFE_DEFAULT_MODEL", "jev-1.14.0"),
-                    url=f"{base}/v1/systemone", timeout=timeout, max_retries=4)
+                    url=f"{base}/v1/systemone", max_retries=4,
+                    timeout=httpx.Timeout(timeout, connect=min(timeout, 5.0)))  # type: ignore[arg-type]
 
 
 def label(judge: Any) -> str:

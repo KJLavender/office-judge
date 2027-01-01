@@ -4,7 +4,7 @@ import pytest
 
 from judge_core import FakeJudge, Store
 from office_judge.demo_backend import demo_judge
-from office_judge.detectors import build_scanner, valid_tw_id, valid_ubn
+from office_judge.detectors import Scanner, build_scanner, lexicon_detector, valid_tw_id, valid_ubn
 from office_judge.pipelines import OfficeJudge
 from office_judge.text import Vault, split_sentences
 
@@ -28,11 +28,26 @@ def kinds(text):
     ("token ghp_" + "a" * 36, ["github_token"]),
     ("api_key=sk-proj-abcdefghijklmnopqrstuvwx", ["api_key"]),
     ("密碼是 Hunter2024!", ["password"]),
+    ("密碼是Hunter2024!請收好", ["password"]),
+    ("密碼：Hunter2024！", ["password"]),
+    ("請問我的密碼是不是又過期了？", []),  # a question about a password, not a password
+    ("密碼：請洽資訊部同仁領取", []),
+    ("手機 0912-345-678 4111 1111 1111 1111", ["tw_mobile", "credit_card"]),
+    ("卡號 4111 1111 1111 1111 123", ["credit_card"]),  # card followed by its CVV
+    ("Amex 3782 822463 10005", ["credit_card"]),
+    ("手機 ０９１２３４５６７８", ["tw_mobile"]),  # full-width digits
+    ("身分證 Ａ１２３４５６７８９", ["tw_id"]),
     ("北極星要延期", ["codename"]),
     ("客戶是宏遠銀行", ["customer"]),
 ])
 def test_detectors(text, expected):
     assert kinds(text) == expected
+
+
+def test_overlapping_findings_are_joined():
+    scanner = Scanner([lexicon_detector("a", "codename", ["Polaris X"]), lexicon_detector("b", "customer", ["X Corp"])])
+    [f] = scanner.scan("the Polaris X Corp deal")
+    assert f.text == "Polaris X Corp"
 
 
 def test_checksums():
@@ -101,6 +116,17 @@ def test_dlp_gray_sentence_blocks_pending_review(oj):
     assert oj.dlp("這是內部的系統說明。").action == "pass"
 
 
+def test_review_applies_to_the_sentence_in_any_message():
+    answers = iter([0.3, 0.99, 0.01])  # later the model is sure, but a person already decided
+    judge = FakeJudge(lambda state, q: next(answers))
+    oj = OfficeJudge(primary=judge, store=Store())
+    assert oj.dlp("這是內部的系統說明。").action == "block"
+    oj.cascade.store.label(oj.cascade.store.pending()[0]["id"], False)
+    r = oj.dlp("下一季營收預估 3 億。這是內部的系統說明。謝謝。")
+    assert [f.index for f in r.flagged] == [0]
+    assert len(judge.requests[-1].questions) == 2  # the reviewed sentence is not asked again
+
+
 def test_dlp_gray_without_a_review_queue_never_passes():
     r = OfficeJudge(primary=demo_judge()).dlp("這是內部的系統說明。")
     assert r.action == "block" and r.flagged[0].status == "fallback"
@@ -125,6 +151,36 @@ def test_dlp_never_sends_known_pii_to_judge(tmp_path):
     assert seen and all("A123456789" not in s and "北極星" not in s and "北極星" not in ins for s, ins in seen)
 
 
+def test_no_job_sends_known_values_to_the_judge():
+    seen = []
+
+    def spy(state, q):
+        seen.append(f"{state} {q.instructions}")
+        return 0.9 if q.kind == "noul" else (q.options[0], 0.9)
+
+    oj = OfficeJudge(primary=FakeJudge(spy))
+    r = oj.analyze("北極星要延期，宏遠銀行那邊請 Kevin 打 0912-345-678 通知。")
+    assert len(seen) >= 6
+    assert not any(v in s for s in seen for v in ("北極星", "宏遠銀行", "0912"))
+    assert "北極星" in r["actions"]["items"][0]["sentence"]  # the user still sees the real text
+
+
+def test_dlp_checks_quoted_reply_lines(oj):
+    r = oj.dlp("收到，謝謝。\n> 身分證 A123456789\n>> 下一季營收預估 3 億")
+    assert r.action == "mask" and r.sentences_checked == 3
+    assert "A123456789" not in r.masked_text and "3 億" not in r.masked_text
+
+
+def test_zero_width_characters_do_not_hide_an_id(oj):
+    assert oj.dlp("身分證 A1234\u200b56789").action == "mask"
+
+
+def test_mask_keeps_full_width_original():
+    text = "手機 ０９１２３４５６７８"
+    v = Vault()
+    assert v.unmask(v.mask_findings(text, RULE.scan(text))) == text
+
+
 def test_dlp_fails_closed(tmp_path):
     down = FakeJudge(lambda *a: None, fail=True)
     r = OfficeJudge(primary=down).dlp("一般內容。")
@@ -139,7 +195,7 @@ def test_ticket_routing(oj):
 def test_ticket_unclear_goes_to_human(oj):
     r = oj.route_ticket("你好，我的東西壞了沒辦法用")
     assert r.team is None and r.trace["team"]["status"] == "queued"
-    [item] = oj.cascade.store.pending("team")
+    [item] = oj.cascade.store.pending("ticket_team")
     oj.cascade.store.label(item["id"], "Facilities")
     r = oj.route_ticket("你好，我的東西壞了沒辦法用")
     assert r.team == "Facilities" and r.trace["team"]["decided_by"] == "human"

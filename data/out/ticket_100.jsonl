@@ -1,0 +1,100 @@
+{"text": "主旨：三樓大門刷卡整排都進不去\n早安，今天三樓大門的讀卡機刷了都亮紅燈，不只我，門口已經卡了十幾個人。櫃台說她的卡也不行，可以快點派人來看嗎？", "team": "Facilities", "urgency": 3, "hard": false}
+{"text": "主旨：門禁卡掉了\n不好意思，我昨天下班好像把門禁卡掉在捷運上了，找不到。要怎麼停用跟補辦？裡面樓層我都刷得進去，有點擔心。", "team": "Facilities", "urgency": 3, "hard": false}
+{"text": "主旨：A會議室投影機畫面偏黃\nA會議室那台投影機投出來整個黃黃的，換了兩台筆電都一樣，應該是機器或燈泡的問題。下週四才要用，不急～", "team": "Facilities", "urgency": 1, "hard": false}
+{"text": "主旨：筆電接投影機沒畫面\n5F 會議室我的筆電接 HDMI 一直偵測不到，同事的電腦接同一條線很正常。我等下兩點要報告，拜託幫看一下 driver 還是設定有問題。", "team": "IT", "urgency": 2, "hard": false}
+{"text": "主旨：會議室那個又怪怪的\n就是大間那間，上次講過的那個，開會到一半又斷掉了，遠端的人說聽不到我們。不知道是線還是網路還是機器本身，麻煩有空看一下。", "team": "IT", "urgency": 2, "hard": true}
+{"text": "主旨：Can't connect to VPN from home\nHi, VPN keeps timing out since this morning. I've restarted twice. I can still browse the internet fine. I need the shared drive by end of day.", "team": "IT", "urgency": 2, "hard": false}
+{"text": "主旨：順手幫忙收到的那封信\n剛剛收到一封說是資訊部寄的信，要我點連結重新登入信箱，我就照做了，打完密碼畫面一片空白。隔壁兩位同事好像也有收到。這樣沒事吧？", "team": "IT", "urgency": 3, "hard": false}
+{"text": "主旨：想問一下公開版的年報\n請問公司網站上那份已經公告的年度財報，我想印一本紙本拿給客戶，印刷費要用哪個科目報帳？", "team": "Finance", "urgency": 0, "hard": true}
+{"text": "主旨：訂便當的廠商一直催款\n樓下便當店老闆說上個月的款項還沒收到，發票我 11/30 就送出去了。可以幫查一下付款進度嗎？他今天又打來了。", "team": "Finance", "urgency": 1, "hard": false}
+{"text": "主旨：Reimbursement for Taipei–Kaohsiung trip\nHi team, I submitted my HSR tickets and hotel receipt two weeks ago but the status still says pending. Is anything missing on my side?", "team": "Finance", "urgency": 1, "hard": false}
+{"text": "主旨：Q1 的量要怎麼抓\n想問一下，因為北部那個最大的客人明年不跟我們續了，我們組原本編的外包費用要先下修嗎？系統週五就鎖了，這件事目前只有主管們知道，麻煩先不要往外講。", "team": "Finance", "urgency": 2, "hard": true}
+{"text": "主旨：PO 卡住了，vendor 不出貨\n我們跟供應商訂的 sample 料，PO 還停在 approval，對方說沒收到正式單不會 ship。這週沒出的話整個專案組都會 delay，可以幫 push 一下嗎？", "team": "Finance", "urgency": 2, "hard": false}
+{"text": "主旨：特休還剩幾天\n請問我今年特休還有幾天沒休？沒休完的可以遞延到明年嗎，還是會折現？", "team": "HR", "urgency": 0, "hard": false}
+{"text": "主旨：Payslip looks short this month\nMy December payslip is about NT$6,000 lower than usual and I don't see any leave deductions. Could someone check before my rent is due on the 25th?", "team": "HR", "urgency": 2, "hard": false}
+{"text": "主旨：問個流程而已\n想請問如果一次有二十幾個人同一天要辦離職，非自願的那種，通報跟資遣費試算大概要多久前開始準備？我只是先了解一下，一月中要用。", "team": "HR", "urgency": 2, "hard": true}
+{"text": "主旨：New hire onboarding next Monday\nHi, we have a new analyst joining next Monday. Can you send me the onboarding checklist and the schedule for the compliance training? Thanks!", "team": "HR", "urgency": 1, "hard": false}
+{"text": "主旨：健保加保眷屬\n我上個月剛生小孩（開心），想把寶寶加到我的健保下面，需要準備什麼文件？有期限嗎？", "team": "HR", "urgency": 1, "hard": false}
+{"text": "主旨：冷氣滴水滴到插座旁邊\n4F 靠窗那排冷氣一直滴水，下面就是延長線跟好幾台電腦，先拿垃圾桶接著了，但快滿了。", "team": "Facilities", "urgency": 3, "hard": false}
+{"text": "主旨：Need extra chairs + parking for visitors\nThe folks from the company we're about to 併 are coming Thursday, 大概八個人. Can we get extra chairs in the small room on 6F and 3 parking spots? 麻煩名牌上不要印他們公司名字。", "team": "Facilities", "urgency": 1, "hard": true}
+{"text": "主旨：門禁系統後台登入不了\n我是櫃台，門禁系統的管理網頁一直跳「帳號已鎖定」，大家刷卡進出是正常的，只是我沒辦法幫今天的訪客開臨時卡。可以幫我 reset 嗎？", "team": "IT", "urgency": 2, "hard": true}
+{"text": "主旨：這個月薪資單的加班費好像少了\n哈囉，我剛看薪資單，上個月加班的 12 小時好像只算到 4 小時耶。主管系統上都有簽了，可以幫我查一下嗎？", "team": "HR", "urgency": 1, "hard": false}
+{"text": "主旨：出差的日支費什麼時候下來\n上上週去高雄三天，單子早就送了，薪水進來了但那筆沒看到。是跟薪水分開匯嗎？想知道卡在哪一關～", "team": "Finance", "urgency": 1, "hard": false}
+{"text": "主旨：打開共用資料夾看到不該看的東西\n我剛在部門公用槽找範本，結果點到一個試算表，裡面是全組每個人每個月實際拿多少、還有明年誰要調多少。好像整層樓的人都打得開，我先關掉了，麻煩快點處理。", "team": "IT", "urgency": 3, "hard": true}
+{"text": "主旨：上課的錢要找誰\n我上個月自己先刷卡付了外部課程 8,500 元，訓練申請當時已經核准了，收據也在手上。現在要把錢拿回來，是走哪個流程？", "team": "Finance", "urgency": 1, "hard": true}
+{"text": "主旨：想報名內訓\nHi，下個月那堂簡報技巧的內訓還有名額嗎？我想報名，主管口頭說 OK 了。", "team": "HR", "urgency": 0, "hard": false}
+{"text": "Subject: VPN keeps dropping\nHey, I'm working from home and the VPN disconnects every ten minutes or so. I've restarted twice. I've got a client call at 2pm, any chance someone can take a look before then?", "team": "IT", "urgency": 2, "hard": false}
+{"text": "Subject: Meeting room AC is freezing\nThe AC in the 5F meeting room is stuck on what feels like Arctic mode. We've got people sitting in there with jackets on. Can someone adjust it?", "team": "Facilities", "urgency": 2, "hard": false}
+{"text": "主旨：門禁卡不見了\n我昨天下班後門禁卡好像掉在捷運上，今天是跟同事一起進來的。可以先幫我把舊卡停掉再補一張嗎？", "team": "Facilities", "urgency": 3, "hard": false}
+{"text": "Subject: 請款 status 問一下\nHi team，印刷廠商一直在 chase 我那張 invoice，說已經超過 payment term 兩週了。可以幫我 check 一下是卡在 approval 還是已經排 payment 了嗎？他們說再不付下一批就不出貨。", "team": "Finance", "urgency": 2, "hard": false}
+{"text": "主旨：那個……上次說的事\n不好意思，就是上次跟你們提的那個，這個月的數字看起來還是怪怪的，扣的比以前多。是我哪裡沒弄到嗎？有空再幫我看就好。", "team": "HR", "urgency": 1, "hard": true}
+{"text": "主旨：公司年度行事曆上的發薪日\n想確認一下，員工手冊寫每月 5 號發薪，那遇到過年連假是提前還是延後？我要排房貸扣款。", "team": "HR", "urgency": 0, "hard": true}
+{"text": "Subject: Need more sticky notes and a chair\nWe're out of sticky notes and whiteboard markers on 3F. Also my chair's armrest came off this morning. No rush on either, just flagging it.", "team": "Facilities", "urgency": 0, "hard": false}
+{"text": "Subject: 停車位 for the visitors\n下週三我們想幫幾位訪客留 3 個車位，是北邊那家還在談併購的公司派人過來看，櫃台登記先不要寫公司名字喔，thanks！", "team": "Facilities", "urgency": 1, "hard": true}
+{"text": "主旨：三樓印表機卡紙，整排都不能印\n三樓那台從早上就一直跳錯誤，卡紙清掉了還是一樣。我們整個部門下午要印合約，拜託幫忙看一下。", "team": "IT", "urgency": 3, "hard": false}
+{"text": "Subject: Weird email asking me to \"verify payroll\"\nI got an email saying my payslip is on hold unless I log in through their link. I clicked it and typed my password before I noticed the sender domain looked off. What should I do now?", "team": "IT", "urgency": 3, "hard": false}
+{"text": "Subject: Software license for design tool\nHi, could I get a license for the design software the rest of the marketing team uses? My trial runs out on Friday.", "team": "IT", "urgency": 1, "hard": false}
+{"text": "Subject: Leave balance before year-end\nQuick one: how many days of annual leave do I have left, and do unused days carry over to next year or get paid out?", "team": "HR", "urgency": 1, "hard": false}
+{"text": "主旨：統編打錯的發票\n我拿到的發票統編少一碼，店家說可以重開但要我先確認公司抬頭跟統編。可以給我正確的嗎？月底前要報掉。", "team": "Finance", "urgency": 1, "hard": false}
+{"text": "Subject: Q1 budget line for team offsite\n想問一下明年 Q1 的 offsite 預算有沒有編進去？如果還沒，我想追加一筆，大概 NT$60k，麻煩告訴我要填哪張 form。", "team": "Finance", "urgency": 0, "hard": false}
+{"text": "主旨：二樓要多擺幾張桌子\n下個月我們組會來四個新人，名單人資那邊已經有了。想先請你們看一下座位跟桌椅夠不夠，不夠的話要提早訂。", "team": "Facilities", "urgency": 1, "hard": false}
+{"text": "主旨：密碼又忘了\n放完假回來腦袋空空，電腦密碼想不起來，幫我重設一下啦～", "team": "IT", "urgency": 1, "hard": false}
+{"text": "主旨：三樓印表機罷工\n三樓那台印表機整個掛掉，大家下午要交件都印不出來，拜託快來看！", "team": "IT", "urgency": 3, "hard": false}
+{"text": "主旨：Need Figma license\nHey, could I get a Figma license when you have a sec? No rush at all.", "team": "IT", "urgency": 0, "hard": false}
+{"text": "主旨：好像點到怪東西\n剛剛點了一封說包裹卡關的信，還順手把帳號密碼打進去了…這樣有事嗎？", "team": "IT", "urgency": 3, "hard": false}
+{"text": "主旨：分享連結怪怪的\n下一季要併掉哪幾個部門的那份簡報，我發現不用登入、拿到連結的人都能打開耶，幫看一下？", "team": "IT", "urgency": 3, "hard": true}
+{"text": "主旨：特休剩幾天\n想問一下我今年特休還剩幾天呀？年底想排一排。", "team": "HR", "urgency": 0, "hard": false}
+{"text": "主旨：Payslip looks off\nMy overtime from last month isn't on my payslip. Can someone check before the next run?", "team": "HR", "urgency": 2, "hard": false}
+{"text": "主旨：加保 question\n我老婆剛生，想把 baby 掛到我的健保下面，要交什麼 documents？", "team": "HR", "urgency": 1, "hard": false}
+{"text": "主旨：那個…想聊一下\n最近跟某位同事相處有點卡，也不知道算不算什麼大事，有人可以私下聊聊嗎？", "team": "HR", "urgency": 2, "hard": true}
+{"text": "主旨：Quick one about Friday\nAsking for no particular reason: if about a third of our floor got a calendar invite from your side for Friday, should we be updating our résumés?", "team": "HR", "urgency": 2, "hard": true}
+{"text": "主旨：計程車收據\n上週拜訪客戶的小黃收據要怎麼報帳？金額不大，有空再回我就好。", "team": "Finance", "urgency": 0, "hard": false}
+{"text": "主旨：Vendor chasing payment\nOur catering vendor says their invoice is two weeks overdue and they're getting grumpy. Can you check?", "team": "Finance", "urgency": 2, "hard": false}
+{"text": "主旨：發票抬頭打錯\n廠商開來的發票統編打錯一碼，月底前要請款，這張還能用嗎？", "team": "Finance", "urgency": 2, "hard": false}
+{"text": "主旨：公開財報的數字\n官網上已經公告的上季財報，我做簡報想引用毛利率，請問用哪一版 PDF 才對？", "team": "Finance", "urgency": 0, "hard": true}
+{"text": "主旨：順口問一下\n北邊那個大客戶說年後不跟我們續了，那我原本抓給他們專案的採購預算要先凍起來嗎？", "team": "Finance", "urgency": 2, "hard": true}
+{"text": "主旨：門禁卡不見了\n我的門禁卡好像掉在捷運上了，先幫我停用再補一張好嗎？", "team": "Facilities", "urgency": 3, "hard": false}
+{"text": "主旨：冷氣太冷\n5F 靠窗那區冷到要披外套了哈哈，可以調高一點點嗎？", "team": "Facilities", "urgency": 1, "hard": false}
+{"text": "主旨：Chair is wobbly\nMy chair's got a wobble and it's slowly driving me nuts. Swap when you can?", "team": "Facilities", "urgency": 1, "hard": false}
+{"text": "主旨：停車位\n請問下個月開始還有機車停車位可以申請嗎？不急～", "team": "Facilities", "urgency": 0, "hard": false}
+{"text": "主旨：訂個小房間\n想借週三下午最角落那間會議室，窗簾要能全拉上，有幾位穿西裝的外部律師要來，門口名牌先不要寫公司名喔。", "team": "Facilities", "urgency": 1, "hard": true}
+{"text": "主旨：三樓整層網路中斷，請盡速協助\n\n您好，我是業務部的林佩君。今天早上九點半左右開始，三樓的有線網路和 Wi-Fi 都連不上，目前整區大約二十多位同事無法收信，也進不了系統。我們已經試過重開電腦，還是一樣。下午兩點有客戶線上簡報，麻煩您盡快派人查看，謝謝。", "team": "IT", "urgency": 3, "hard": false}
+{"text": "主旨：申請安裝繪圖軟體授權\n\n您好：\n我是行銷部新進的設計人員張育庭。因為下個月開始要接手型錄排版，需要在公司筆電安裝向量繪圖軟體，主管已口頭同意。想請問授權申請要填哪一張表單？時間上不趕，月底前能裝好就可以了。謝謝您的協助。", "team": "IT", "urgency": 0, "hard": false}
+{"text": "Subject: Clicked a link in a suspicious email\n\nHi Service Desk,\n\nI received an email this morning that looked like it came from our courier, asking me to sign in to confirm a delivery. I entered my work email and password before I noticed the domain was misspelled. A couple of colleagues on my floor mentioned getting the same message. Could you please advise what I should do right away?\n\nThanks,\nDaniel", "team": "IT", "urgency": 3, "hard": false}
+{"text": "主旨：有件事不太確定要不要跟你們說\n\n您好，我是研發部的陳柏翰。上週五我在高鐵上用筆電趕東西，中途去了一下洗手間。回來之後東西都還在，只是畫面上開著的視窗好像跟我離開前不太一樣，裡面是下一代產品的設計圖和供應商名單。可能是我記錯了，不過想了幾天還是覺得跟你們講一聲比較好。有空再幫我看一下就行。", "team": "IT", "urgency": 3, "hard": true}
+{"text": "Subject: VPN 一直斷線，remote 開會很卡\n\nHi team,\n\n我這週 WFH，VPN 大概每 20 分鐘就 disconnect 一次，要重新 login 才能回到 shared drive。家裡網路我測過是正常的，router 也 reboot 過了。目前還可以撐著用，但週四要跑 month-end 的資料，希望在那之前能幫我看一下 config。\n\nThanks，\nKelly", "team": "IT", "urgency": 2, "hard": false}
+{"text": "主旨：詢問特休天數與遞延規定\n\n您好：\n我是客服部的黃雅雯，到職即將滿三年。今年因為專案排程的關係，還有五天特休沒有休完，想請問這些天數可以遞延到明年嗎？如果不能遞延，是否會折算工資，大約什麼時候發放？再麻煩您說明，謝謝。", "team": "HR", "urgency": 1, "hard": false}
+{"text": "Subject: Payslip shows the wrong overtime amount\n\nDear HR,\n\nI'm writing about my November payslip. I logged 18 hours of approved overtime during the warehouse stock count, but only 8 hours appear to have been paid. I have attached my manager's approval and the timesheet for reference. Could you please check this and let me know whether the difference can be paid before the next payroll run?\n\nKind regards,\nPriya Nair", "team": "HR", "urgency": 2, "hard": false}
+{"text": "主旨：想先了解一下流程\n\n您好，想請教一個假設性的問題。如果部門裡有人聽說自己的單位過完年後可能會併掉，到時候年資怎麼算、資遣費怎麼給，可以先查得到嗎？也不是說一定是我啦，只是最近大家在茶水間都在聊，主管又一直關起門開會。不急，方便的時候回我就好。", "team": "HR", "urgency": 1, "hard": true}
+{"text": "主旨：新進同仁下週一報到事宜\n\n您好：\n我是品保部主管吳國豪。本部門新任工程師預計下週一報到，想確認勞健保加保需要他事先準備哪些文件，以及新人教育訓練的時間是否已經排定。因為距離報到日只剩幾天，麻煩您本週內回覆，以便我通知對方。感謝。", "team": "HR", "urgency": 2, "hard": false}
+{"text": "Subject: Question about the salary ranges on our job ads\n\nHello HR,\n\nA friend sent me a screenshot of the engineer openings on our public careers page, including the monthly salary range for each level. I wasn't sure whether pay figures like that were supposed to be visible outside the company. It's the same page anyone can open, so it may be intentional. Could you confirm? No rush at all.\n\nBest,\nMarcus", "team": "HR", "urgency": 0, "hard": true}
+{"text": "主旨：出差費用報帳退件問題\n\n您好：\n我是業務部的許志明。上週送出的高雄出差報帳單被系統退回，原因寫「憑證不符」。我檢查過高鐵票根和住宿發票，金額都一致，只有住宿發票忘了打公司統編。請問這種情況可以補件或用其他方式處理嗎？金額是我先代墊的，希望能趕上本月撥款。謝謝。", "team": "Finance", "urgency": 1, "hard": false}
+{"text": "Subject: Supplier payment overdue, shipment on hold\n\nDear Finance,\n\nOur packaging supplier called this morning to say that invoice for October is now three weeks overdue and they will hold the next shipment until it is settled. Without it, the production line will have to stop on Wednesday, affecting two shifts. The purchase order and goods receipt are both attached. Could you please check the payment status today?\n\nThank you,\nSophie Chen\nProcurement", "team": "Finance", "urgency": 3, "hard": false}
+{"text": "主旨：請款單上的小問題\n\n您好，我是專案部的蔡宜臻。幫忙整理顧問公司的請款單時，看到品項寫的是「北部某同業併購前盡職調查，第二期」，金額也不小。我只是想問這張應該掛在哪個預算科目底下？另外附件我先放在部門共用資料夾了，您直接點開就看得到。謝謝！", "team": "Finance", "urgency": 2, "hard": true}
+{"text": "Subject: 明年度 budget 表格要用哪個版本？\n\nHi Finance，\n\n我們 team 在準備明年的 budget planning，但我在 shared folder 看到兩個 template，一個是 v2 一個是 v3，欄位不太一樣。想 confirm 一下應該用哪一份，免得填完又要重做。Deadline 是下個月中，所以還不急。\n\nThanks，\nJason", "team": "Finance", "urgency": 0, "hard": false}
+{"text": "Subject: Coding the invoice for our published annual report\n\nHi Finance team,\n\nThe printer has sent the invoice for the annual report, the one with our full-year earnings that was released to shareholders and posted on the website last month. Which cost centre should I book it to, Corporate Affairs or Marketing? Payment is due in 30 days.\n\nRegards,\nAisha", "team": "Finance", "urgency": 0, "hard": true}
+{"text": "主旨：門禁卡遺失，申請停用與補發\n\n您好：\n我是資材部的鄭文豪。昨天下班後發現門禁卡不見了，回頭沿路找過都沒有找到。這張卡可以進出倉庫和辦公區，擔心被他人撿去使用，麻煩您先協助停用，再安排補發。補發需要的費用或表單也請一併告知，謝謝。", "team": "Facilities", "urgency": 3, "hard": false}
+{"text": "主旨：五樓會議區冷氣故障\n\n您好，五樓靠窗的兩間會議室從這週開始冷氣只送風、不會冷，下午室內相當悶熱。這兩間每天幾乎都排滿，使用的同事反映開會到一半就得開門透氣。想請您聯絡廠商檢修，若短期內修不好，是否可以先提供電風扇？謝謝。\n\n企劃部 王思涵", "team": "Facilities", "urgency": 2, "hard": false}
+{"text": "Subject: Meeting room for visitors next month\n\nHello,\n\nI need to book a room for eight people on the 14th of next month. The visitors are from Northwind Logistics' legal and finance departments, and they'll be coming three days in a row. Could the room be one without glass walls, and could the lobby screen not show their company name? Happy to sort out the details whenever convenient.\n\nThanks,\nOlivia", "team": "Facilities", "urgency": 1, "hard": true}
+{"text": "主旨：申請更換辦公椅\n\n您好：\n我是會計部的李淑芬。目前使用的辦公椅升降桿故障，坐一陣子就會自己往下沉，調整了好幾次都沒有改善，久坐下來腰有些不舒服。想申請更換一張，不知道庫房是否還有備品？再麻煩您協助安排，謝謝。", "team": "Facilities", "urgency": 1, "hard": false}
+{"text": "Subject: 停車位 application 請教\n\nHi Facilities，\n\n我下個月開始會改成開車上班，想問公司地下室的 parking space 還有沒有名額？如果要排 waiting list，大概要等多久、月費怎麼扣？目前暫時停外面的收費停車場，所以不是很急。\n\n謝謝，\nVivian", "team": "Facilities", "urgency": 0, "hard": false}
+{"text": "主旨：整層樓都連不上網\n內文：哈囉，從剛剛開始我們三樓大家的網路全斷了，有線無線都一樣，客服那邊電話系統也跟著掛掉，現在客人打不進來，可以派人上來看一下嗎？", "team": "IT", "urgency": 3, "hard": false}
+{"text": "Subject: I think I clicked something bad\nHi, I got an email that looked like it was from our mail system and typed my password into the page. Just noticed the URL was weird. A couple of teammates got the same email too. What should I do?", "team": "IT", "urgency": 3, "hard": false}
+{"text": "主旨：VPN 一直斷\n內文：我在家工作，VPN 大概每十分鐘就斷一次，重連很煩。下午要跟客戶開線上會議，希望在那之前能弄好，拜託了。", "team": "IT", "urgency": 2, "hard": false}
+{"text": "Subject: 想裝個 software\nHi team，我想在 laptop 上裝一套畫 flowchart 的工具，不確定公司有沒有 license。這週有空幫我看一下就好，目前先用手畫頂著～", "team": "IT", "urgency": 1, "hard": false}
+{"text": "主旨：那個東西的權限\n內文：嗨，就是之前講的那個啊，我好像還是看不太到，也可能是我點錯地方。不急啦，你們有經過再幫我瞄一下就好。", "team": "IT", "urgency": 0, "hard": true}
+{"text": "主旨：好多人薪水數字怪怪的\n內文：剛剛薪資單發下來，我們部門好幾個人都發現實領少了一大截，隔壁組也有人在講。明天就是很多人扣房貸的日子，麻煩幫忙查一下是不是整批算錯了。", "team": "HR", "urgency": 3, "hard": false}
+{"text": "Subject: Sorting out things before the 31st\nHi, a few folks on the second floor were told privately that their last day is at the end of this month, and the rest of the team doesn't know yet. One of them asked me how their health insurance transfer works. Can someone walk me through it before they start asking around?", "team": "HR", "urgency": 2, "hard": true}
+{"text": "主旨：特休剩幾天\n內文：想請問我今年特休還剩多少？系統上看到的跟我自己算的差半天，打算一月初排假，有空再回我就好。", "team": "HR", "urgency": 1, "hard": false}
+{"text": "Subject: onboarding 教育訓練時間\nHi HR，我下週有個新人報到，想 confirm 一下 orientation 是哪一天，我好排他的 schedule。謝啦！", "team": "HR", "urgency": 1, "hard": false}
+{"text": "主旨：年終尾牙的員工福利\n內文：看到公司官網徵才頁面寫有年節獎金跟旅遊補助，想問旅遊補助要怎麼申請？明年暑假才要用，完全不趕。", "team": "HR", "urgency": 0, "hard": true}
+{"text": "主旨：廠商的款項全部沒出去\n內文：今天好幾家供應商打來說這期的錢都沒收到，其中一家說再沒入帳，下午就要停止出貨，產線那邊會直接受影響。可以幫忙確認是不是整批付款卡住了嗎？", "team": "Finance", "urgency": 3, "hard": false}
+{"text": "Subject: Invoice needs to go through by Friday\nHi Finance, a supplier invoice for our design work is still sitting in \"pending approval\". The payment terms end this Friday. Could you push it along or tell me who's holding it?", "team": "Finance", "urgency": 2, "hard": false}
+{"text": "主旨：高鐵票報帳\n內文：上週出差的高鐵票根我弄丟了，只剩信用卡刷卡紀錄，這樣還能報嗎？月底前送件就可以對吧？", "team": "Finance", "urgency": 1, "hard": false}
+{"text": "Subject: Question about the annual report on our website\nHi, a friend asked about the dividend figure in the annual report we posted publicly last spring. I just want to know which page it's on so I can point them to it. Whenever you have a moment.", "team": "Finance", "urgency": 0, "hard": true}
+{"text": "主旨：訂便當的收據抬頭\n內文：下次部門聚餐想先問一下，收據抬頭跟統編要怎麼開？順便問一下，我們這季能花的好像比上季少快三成，聚餐一人抓三百可以嗎？聚餐是下個月的事，慢慢回就好。", "team": "Finance", "urgency": 0, "hard": true}
+{"text": "主旨：大門刷不進去\n內文：一樓大門的讀卡機好像壞了，早上一堆人卡在外面，後來有人從裡面幫忙開門，現在門就用紙箱擋著開開的，誰都可以走進來。", "team": "Facilities", "urgency": 3, "hard": false}
+{"text": "Subject: AC on 5F\nThe aircon on the 5th floor has been blowing warm air since this morning and it's getting really stuffy. About thirty of us sit here. Any chance someone can check it today?", "team": "Facilities", "urgency": 2, "hard": false}
+{"text": "主旨：下午的會議室\n內文：我訂的 8 樓大會議室被別人占走了，兩點有外部訪客要來，十幾個人沒地方坐，可以幫我喬一間嗎？", "team": "Facilities", "urgency": 2, "hard": false}
+{"text": "Subject: chair 怪怪的\nHi，我的 office chair 最近一直自己往下降，坐著坐著就變矮 lol。還能用啦，有多的再幫我換一張～", "team": "Facilities", "urgency": 1, "hard": false}
+{"text": "主旨：文具櫃補貨\n內文：茶水間旁邊那櫃的便利貼跟白板筆快沒了，下次叫貨的時候順便補一下就好，不趕。", "team": "Facilities", "urgency": 0, "hard": false}

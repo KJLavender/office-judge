@@ -8,7 +8,7 @@ they matched, so the text can be masked before any model sees it.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 
@@ -44,11 +44,19 @@ def lexicon_detector(name: str, category: str, terms: list[str]) -> Detector:
     return Detector(name, category, pattern)
 
 
+# Full-width ASCII (０-９, Ａ-Ｚ, ：) -> half-width. One character maps to one character,
+# so match positions stay valid in the original text.
+HALF_WIDTH = {c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}
+
+
 def merge_overlaps(findings: list[Finding]) -> list[Finding]:
-    """Keep the longest finding where spans overlap; sort by position."""
+    """Merge overlapping spans so nothing a detector matched is left out; sort by position."""
     out: list[Finding] = []
     for f in sorted(findings, key=lambda f: (f.start, -(f.end - f.start))):
         if out and f.start < out[-1].end:
+            last = out[-1]
+            if f.end > last.end:
+                out[-1] = replace(last, end=f.end, text=last.text + f.text[last.end - f.start:])
             continue
         out.append(f)
     return out
@@ -59,7 +67,9 @@ class Scanner:
     detectors: list[Detector]
 
     def scan(self, text: str) -> list[Finding]:
-        return merge_overlaps([f for d in self.detectors for f in d.find(text)])
+        half = text.translate(HALF_WIDTH)
+        found = [f for d in self.detectors for f in d.find(half)]
+        return merge_overlaps([replace(f, text=text[f.start:f.end]) for f in found])
 
 
 # National ID / ARC first-letter codes (A=10 ... Z=33, with the historic I/O/W/X/Y/Z gaps)
@@ -141,7 +151,14 @@ PII_DETECTORS = [
     Detector("tw_ubn", "pii", re.compile(r"(?:統編|統一編號|VAT|Tax ID)\s*[:：#]?\s*(\d{8})" + _E, re.I), valid_ubn, group=1),
     Detector("tw_nhi", "pii", re.compile(r"健保卡(?:號|卡號)?\s*[:：]?\s*(\d{12})" + _E), group=1),
     Detector("tw_mobile", "pii", re.compile(r"(?<!\d)(?:\+886[-\s]?9|09)\d{2}[-\s]?\d{3}[-\s]?\d{3}(?!\d)")),
-    Detector("credit_card", "pii", re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"), luhn),
+    # Usual card groupings only (4-4-4-4, Amex 4-6-5, 19-digit, or unbroken). The lookahead tries
+    # every digit group as a start, so a phone number or a CVV next to the card does not hide it.
+    *(Detector("credit_card", "pii", re.compile(r"(?<!\d)(?=(" + p + r")(?!\d))"), luhn, group=1) for p in (
+        r"\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}",
+        r"3\d{3}[ -]?\d{6}[ -]?\d{5}",
+        r"\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{3}",
+        r"\d{13,19}",
+    )),
     Detector("email", "pii", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
 ]
 
@@ -156,7 +173,9 @@ SECRET_DETECTORS = [
     Detector("jwt", "secret", re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
     Detector(
         "password", "secret",
-        re.compile(r"(?:password|passwd|pwd|密碼|secret|token|api[_-]?key)\s*(?:是|為|[:=：])\s*[\"']?([^\s\"'，。,;；]{6,})", re.I),
+        # The value must be printable ASCII: 「密碼是不是過期了」 is a question, not a password
+        re.compile(r"(?:password|passwd|pwd|密碼|secret|token|api[_-]?key)\s*(?:(?:是|為)\s*[:=：]?|[:=：])\s*[\"']?"
+                   r"([!#-&(-+\--:<-~]{6,})", re.I),
         group=1,
     ),
 ]

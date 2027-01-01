@@ -74,5 +74,13 @@ def test_jev_uses_this_apps_settings(monkeypatch):
     assert res.answers["urgency"].expected_level == 1.6
 
 
+def test_jev_default_timeout_depends_on_the_server(monkeypatch):
+    assert jev(base_url="https://api.typesafe.ai").client.timeout.read == 10
+    local = jev(base_url="http://127.0.0.1:8195").client.timeout
+    assert (local.read, local.connect) == (120, 5)
+    monkeypatch.setenv("TYPESAFE_TIMEOUT", "30")
+    assert jev(base_url="http://127.0.0.1:8195").client.timeout.read == 30
+
+
 def test_labels():
     assert label(LLMJudge("sonnet")) == "llm:sonnet" and label(demo_judge()) == "demo-heuristic"
