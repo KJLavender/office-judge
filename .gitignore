@@ -7,6 +7,8 @@ data/out/*
 !data/out/dlp_100.jsonl
 !data/out/dlp_val.jsonl
 !data/out/human_labels.csv
+!data/out/ticket_100.jsonl
+!data/out/action_20.jsonl
 !data/out/bench_dlp.json
 .cache/
 

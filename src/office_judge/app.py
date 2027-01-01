@@ -4,7 +4,8 @@ Backends are picked from the environment:
   OFFICE_JUDGE_PRIMARY   jev | llm | demo   (default: jev if TYPESAFE_API_KEY/TYPESAFE_BASE_URL is set, else demo)
   OFFICE_JUDGE_FALLBACK  on | off           LLM as second layer (default: on when the claude CLI exists)
   OFFICE_JUDGE_WRITER    on | off           LLM writes block reasons and resolves deadlines (same default)
-  TYPESAFE_BASE_URL      point at a jev-rs server to keep everything local
+  TYPESAFE_BASE_URL      point at a jev-rs server to use a local decision model
+  OFFICE_JUDGE_DATA_DIR  where the audit log and the review queue are stored (default: data/out)
 """
 
 from __future__ import annotations
@@ -15,11 +16,11 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from judge_core import Store
+from judge_core import Question, Store
 
 from office_judge.backends import LLMJudge, jev, label
 from office_judge.demo_backend import demo_judge
@@ -35,7 +36,8 @@ def _flag(name: str, default: bool) -> bool:
     return default if v is None else v.lower() in ("1", "on", "true", "yes")
 
 
-def build_from_env(data_dir: str | Path = "data/out") -> OfficeJudge:
+def build_from_env(data_dir: str | Path | None = None) -> OfficeJudge:
+    data_dir = data_dir or os.environ.get("OFFICE_JUDGE_DATA_DIR", "data/out")
     Path(data_dir).mkdir(parents=True, exist_ok=True)
     has_jev = bool(os.environ.get("TYPESAFE_API_KEY") or os.environ.get("TYPESAFE_BASE_URL"))
     kind = os.environ.get("OFFICE_JUDGE_PRIMARY", "jev" if has_jev else "demo")
@@ -58,6 +60,7 @@ oj = build_from_env()
 class TextIn(BaseModel):
     text: str
     attendees: list[str] | None = None
+    explain: bool = True  # /api/dlp only: False skips the LLM-written reason, which takes seconds
 
 
 class UnmaskIn(BaseModel):
@@ -93,7 +96,7 @@ def analyze(body: TextIn) -> dict[str, Any]:
 
 @app.post("/api/dlp")
 def dlp(body: TextIn) -> dict[str, Any]:
-    return oj.dlp(body.text).model_dump()
+    return oj.dlp(body.text, explain=body.explain).model_dump()
 
 
 @app.post("/api/ticket")
@@ -121,5 +124,14 @@ def queue() -> list[dict[str, Any]]:
 
 @app.post("/api/queue/{item_id}")
 def answer(item_id: int, body: AnswerIn) -> dict[str, str]:
-    oj.cascade.store.label(item_id, body.answer)
+    """Record a reviewer's answer. The same sentence or ticket, sent again, uses it."""
+    store = oj.cascade.store
+    with store.lock:  # two reviewers may answer at the same time
+        item = store.queue_item(item_id)
+        if item is None or item["status"] != "pending":
+            raise HTTPException(404, f"no pending item {item_id}")
+        q = Question.model_validate_json(item["question"])
+        if not (isinstance(body.answer, bool) if q.kind == "noul" else body.answer in q.options):
+            raise HTTPException(422, f"answer {body.answer!r} does not fit the question")
+        store.label(item_id, body.answer)
     return {"status": "ok"}

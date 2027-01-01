@@ -92,6 +92,7 @@ class ActionItem(BaseModel):
 class ActionResult(BaseModel):
     items: list[ActionItem]
     sentences_checked: int
+    unprocessed: int = 0  # sentences no model could judge; > 0 means the list may be incomplete
     postprocessed: bool
 
 
@@ -121,14 +122,15 @@ class OfficeJudge:
 
     # --- DLP (gating) ---
     def dlp(self, text: str, explain: bool = True) -> DlpResult:
-        text = clean(text)
+        text = clean(text, drop_quoted=False)
         findings = self.scanner.scan(text)
         vault = Vault()
         masked = vault.mask_findings(text, findings)  # known formats never leave the process
         sentences = split_sentences(masked)
         pol = self.policies["dlp_sensitive"]
         items = {
-            f"dlp#{i}": Item(pol, pol.to_question(text=f"{pol.question}\n\n句子：「{s.text}」"), {"sentence": s.text})
+            f"dlp#{i}": Item(pol, pol.to_question(text=f"{pol.question}\n\n句子：「{s.text}」"), {"sentence": s.text},
+                             review_key=s.text)
             for i, s in enumerate(sentences)
         }
         decisions = self.cascade.run_items(masked, items) if items else {}
@@ -187,16 +189,17 @@ class OfficeJudge:
     def route_ticket(self, text: str) -> TicketResult:
         text = clean(text)
         vault = Vault()
-        masked = vault.mask_findings(text, [f for f in self.scanner.scan(text) if f.category in ("pii", "secret")])
+        masked = vault.mask_findings(text, self.scanner.scan(text))
         team_pol, urg_pol = self.policies["ticket_team"], self.policies["ticket_urgency"]
         req_pol = self.policies["ticket_is_request"]
         # The human fallback is applied below, only once we know this is a ticket,
         # so chat or meeting notes never land in the routing queue.
         team_no_human = team_pol.model_copy(update={"fallback": [x for x in team_pol.fallback if x != "human"]})
         team_q = team_pol.to_question(key="team", criteria=self.company["teams"])
+        team_item = Item(team_no_human, team_q, review_key=masked)
         items = {
             "is_request": Item(req_pol),
-            "team": Item(team_no_human, team_q),
+            "team": team_item,
             "urgency": Item(urg_pol),
         }
         d = self.cascade.run_items(masked, items)
@@ -206,13 +209,8 @@ class OfficeJudge:
                                 urgency=None, urgency_label=None, trace=trace)
         team, confidence = d["team"].decision, a.confidence if (a := _last_answer(d["team"])) else None
         if d["team"].status != "decided" and "human" in team_pol.fallback:
-            # someone may have routed this very ticket before; otherwise it joins the queue
-            reviewed = self.human.judge(JudgeRequest(state=masked, questions=[team_q])).answers.get("team")  # type: ignore[union-attr]
-            if reviewed:
-                team, confidence = reviewed.value, reviewed.confidence
-                trace["team"] |= {"status": "decided", "decided_by": "human"}
-            else:
-                trace["team"]["status"] = "queued"
+            self.human.judge(JudgeRequest(state=masked, questions=[team_q]), slots={"team": team_item.review_slot})  # type: ignore[union-attr,dict-item]
+            trace["team"]["status"] = "queued"
         answer = _last_answer(d["urgency"])
         urgency = answer.expected_level if answer else None
         levels = urg_pol.criteria or []
@@ -232,7 +230,7 @@ class OfficeJudge:
         text = clean(text)
         attendees = attendees or self.company.get("default_attendees", [])
         vault = Vault()
-        masked = vault.mask_findings(text, [f for f in self.scanner.scan(text) if f.category in ("pii", "secret")])
+        masked = vault.mask_findings(text, self.scanner.scan(text))
         sentences = split_sentences(masked)
         act_pol, own_pol = self.policies["is_action_item"], self.policies["action_owner"]
         owners = {name: f"與會者 {name}" for name in attendees}
@@ -274,7 +272,9 @@ class OfficeJudge:
         for a in found:
             a.sentence = vault.unmask(a.sentence)
             a.task = vault.unmask(a.task) if a.task else None
-        return ActionResult(items=found, sentences_checked=len(sentences), postprocessed=postprocessed)
+        unprocessed = sum(d[f"act#{i}"].status == "unprocessed" for i in range(len(sentences)))
+        return ActionResult(items=found, sentences_checked=len(sentences), unprocessed=unprocessed,
+                            postprocessed=postprocessed)
 
     def analyze(self, text: str, attendees: list[str] | None = None) -> dict[str, Any]:
         with ThreadPoolExecutor(max_workers=3) as ex:

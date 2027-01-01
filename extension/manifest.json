@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "office-judge 貼上檢查",
+  "version": "0.1.0",
+  "description": "把文字貼進 AI 聊天網站之前，先用本機的 office-judge 檢查有沒有機密。",
+  "host_permissions": ["http://127.0.0.1:8000/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
